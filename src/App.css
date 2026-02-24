@@ -1,0 +1,1035 @@
+/* ============================================
+   字匣 TypeVault - Sketch设计稿精确还原
+   严格按设计稿间距参数
+   ============================================ */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif;
+  font-size: 13px;
+  background: #fff;
+  color: #333;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* ========== 左右布局 ========== */
+.app-layout {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 1000px;
+  min-height: 650px;
+  background: #fff;
+}
+
+/* ========== 左侧边栏 - 160px ========== */
+.sidebar {
+  width: 160px;
+  height: 100%;
+  background: #F2F2F2;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  position: relative;
+}
+
+/* 分割线 */
+.sidebar-divider {
+  width: 130px;
+  height: 1px;
+  background: #D0D0D0;
+  flex-shrink: 0;
+}
+
+/* 分割线间距 */
+.sidebar-divider.top-divider {
+  margin-bottom: 20px;
+}
+
+.sidebar-divider.bottom-divider {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+/* 上固定区 */
+.sidebar-top {
+  width: 160px;
+  flex-shrink: 0;
+  padding-left: 15px;
+  padding-right: 15px;
+  padding-bottom: 6px;
+}
+
+/* 标题区 - 130×30 居中 */
+.sidebar-header {
+  width: 130px;
+  height: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+
+.logo {
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 18px;
+  font-weight: 400;
+  color: #333;
+  text-align: center;
+}
+
+/* 中间可拉伸区 */
+.sidebar-middle {
+  width: 160px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 15px;
+}
+
+/* 隐藏侧边栏滚动条但保留滚动功能 */
+.sidebar-middle::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+
+
+/* 下固定区 */
+.sidebar-bottom {
+  width: 160px;
+  flex-shrink: 0;
+  padding-left: 15px;
+  padding-right: 15px;
+  padding-top: 6px;
+  padding-bottom: 22px;
+}
+
+/* 导航项 - 12号light字 */
+.nav-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 130px;
+  height: 17px;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  color: #808080;
+  cursor: pointer;
+}
+.nav-item .count { 
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px; 
+  font-weight: 300;
+  color: #808080; 
+}
+/* 选中状态：100%黑 + 标准粗细 */
+.nav-item.active {
+  color: #000;
+  font-weight: 400;
+}
+.nav-item.active .count {
+  color: #000;
+  font-weight: 400;
+}
+/* 悬停状态：变黑变粗 */
+.nav-item:hover {
+  color: #000;
+  font-weight: 400;
+}
+.nav-item:hover .count {
+  color: #000;
+  font-weight: 400;
+}
+
+/* 分组标题（收藏、标签） */
+.nav-item.sub-group {
+  margin-top: 14px;
+  margin-bottom: 6px;
+}
+
+.nav-item.sub-group.active {
+  color: #000;
+  font-weight: 400;
+}
+
+/* 子项 - 缩进一个字符，间距6px */
+.nav-item.sub {
+  padding-left: 1em;
+  margin-bottom: 6px !important;
+  width: calc(130px - 1em);
+}
+
+/* 筛选按钮组 */
+.filter-group {
+  max-width: 130px;
+  margin-top: 12px;
+}
+
+.filter-row {
+  display: flex;
+  max-width: 130px;
+  height: 30px;
+  margin-bottom: 6px;
+}
+
+.filter-row:last-child {
+  margin-bottom: 0;
+}
+
+.filter-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  color: #808080;
+  background: rgba(0, 0, 0, 0.05);
+  border: none;
+  cursor: pointer;
+}
+
+/* 第一行：系统字体/用户字体 - 各65px */
+.filter-row:first-child .filter-btn {
+  flex: 1;
+  width: 65px;
+}
+.filter-row:first-child .filter-btn:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.filter-row:first-child .filter-btn:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+/* 第二行：中文/英文/其他 - 约43px */
+.filter-row:last-child .filter-btn {
+  flex: 1;
+}
+.filter-row:last-child .filter-btn:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.filter-row:last-child .filter-btn:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.filter-btn:hover {
+  background: rgba(0, 0, 0, 0.10);
+  color: #000;
+  font-weight: 400;
+}
+
+.filter-btn.active {
+  background: rgba(0, 0, 0, 0.10);
+  color: #000;
+  font-weight: 400;
+}
+
+.nav-item.sub-group.active {
+  color: #000;
+  font-weight: 400;
+}
+
+/* 子项 - 缩进一个字符，间距6px */
+.nav-item.sub {
+  padding-left: 1em;
+  margin-bottom: 6px !important;
+  width: calc(130px - 1em);
+}
+
+/* 标签编辑输入框 */
+.tag-edit-input {
+  width: 95px;
+  height: 18px;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  color: #808080;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 2px;
+  padding: 0 4px;
+  outline: none;
+}
+
+/* 操作按钮 */
+.sidebar-actions {
+  max-width: 130px;
+  font-size: 10px;
+  font-weight: 300;
+  color: #808080;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  line-height: 1;
+}
+.sidebar-actions .action-link { 
+  cursor: pointer; 
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+.sidebar-actions .action-link:hover { color: #000; font-weight: 400; }
+.sidebar-actions .divider { color: #ccc; }
+
+/* 统计信息 - 10号字 */
+.sidebar-stats {
+  max-width: 130px;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 10px;
+  font-weight: 300;
+  color: #808080;
+  line-height: 1.2;
+}
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+.stat-row.three-col {
+  justify-content: space-between;
+}
+.stat-row.three-col span {
+  text-align: center;
+}
+.stat-row strong {
+  font-weight: 400;
+  color: #000;
+}
+
+/* ========== 右侧主区域 ========== */
+.main-area {
+  flex: 1;
+  min-width: 840px;
+  max-width: 840px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  position: relative;
+}
+
+/* 右侧辅助分割线 - 与左边对齐 */
+.main-divider {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #D0D0D0;
+  z-index: 10;
+}
+
+.main-divider-top {
+  top: 70px;
+}
+
+.main-divider-bottom {
+  bottom: 60px;
+}
+
+/* 顶部工具栏 */
+.top-bar {
+  height: 70px;
+  display: flex;
+  align-items: center;
+  padding: 0 15px;
+  background: transparent;
+  gap: 15px;
+  overflow: hidden;
+}
+
+.search-box {
+  flex: 1 1 auto;
+  max-width: 260px;
+  min-width: 80px;
+  height: 30px;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.search-icon-wrap {
+  width: 30px;
+  background: rgba(0, 0, 0, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #808080;
+  flex-shrink: 0;
+}
+
+.search-input {
+  flex: 1;
+  background: none;
+  border: none;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  color: #333;
+  outline: none;
+  padding: 0 12px;
+  min-width: 0;
+}
+.search-input::placeholder { color: #808080; }
+
+.family-toggle {
+  display: flex;
+  align-items: stretch;
+  height: 30px;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  cursor: pointer;
+  overflow: hidden;
+  flex-shrink: 1;
+  min-width: 56px;
+}
+
+.family-label {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  color: #808080;
+}
+
+.family-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  font-size: 12px;
+  font-weight: 300;
+  color: #808080;
+}
+
+/* 开启状态：开字黑色+标准字重，底色稍深 */
+.family-toggle.family-on .family-status {
+  background: rgba(0, 0, 0, 0.10);
+  color: #000;
+  font-weight: 400;
+}
+
+/* 关闭状态：关字灰色，底色与左边一致 */
+.family-toggle.family-off .family-status {
+  background: rgba(0, 0, 0, 0.05);
+  color: #808080;
+}
+
+.family-toggle:hover .family-label {
+  color: #808080;
+}
+
+.window-controls {
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 15px;
+}
+
+.window-btn {
+  width: 20px;
+  height: 20px;
+  background: none;
+  border: none;
+  color: #808080;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.window-btn:hover { color: #000; }
+
+/* 内容区 */
+.content-area {
+  flex: 1;
+  padding: 0;
+  overflow-y: scroll;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* 内容区滚动条样式 - 宽度8px，始终显示 */
+.content-area::-webkit-scrollbar {
+  width: 8px;
+}
+
+.content-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.content-area::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
+
+.content-area::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+/* 字体卡片网格 - CSS Grid 自适应列数，卡片最小宽度240px */
+.font-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 15px;
+  padding: 0 7px 0 15px;
+  align-content: flex-start;
+}
+
+/* 字体卡片 - 自适应宽度，高度80px */
+.font-card {
+  min-width: 0;
+  height: 80px;
+  flex-shrink: 0;
+  background: #F2F2F2;
+  border-radius: 8px;
+  padding: 8px 8px 0 8px;
+  cursor: pointer;
+  position: relative;
+}
+.font-card:hover { filter: brightness(0.98); }
+.font-card.disabled { opacity: 0.5; }
+
+/* 元信息行 */
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.card-meta-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow: visible;
+}
+
+.card-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+/* 字体名 */
+.family-name {
+  font-size: 12px;
+  font-weight: 400;
+  color: #000;
+  line-height: 20px;
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* 字体名称tooltip */
+.font-tooltip {
+  position: fixed;
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px solid #D0D0D0;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #333;
+  white-space: nowrap;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.weight-label {
+  font-size: 10px;
+  color: #999;
+  line-height: 20px;
+}
+
+.meta-tag {
+  font-size: 10px;
+  color: #999;
+  line-height: 20px;
+}
+
+/* 操作按钮组 */
+.card-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.card-action-btn {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: #999;
+  cursor: pointer;
+  padding: 0;
+}
+
+.card-action-btn:hover {
+  color: #333;
+}
+
+/* 字重选择器 */
+.weight-selector {
+  cursor: pointer;
+}
+
+.weight-dropdown {
+  position: fixed;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  z-index: 1000;
+  min-width: 100px;
+  padding: 4px;
+}
+
+.weight-option {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #333;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.weight-option:hover {
+  background: #f0f0f0;
+}
+
+.weight-option.active {
+  background: #e0e0e0;
+  font-weight: 500;
+}
+
+/* 设置面板 */
+.settings-dropdown {
+  position: fixed;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  z-index: 1000;
+  min-width: 120px;
+  padding: 4px;
+}
+
+.settings-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #333;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.settings-option:hover {
+  background: #f0f0f0;
+}
+
+.settings-check {
+  color: #333;
+  font-size: 12px;
+}
+
+/* 预览文字 */
+.card-preview {
+  font-size: 24px;
+  color: #333;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+
+/* 底部控制栏 */
+.bottom-bar {
+  height: 65px;
+  display: flex;
+  align-items: flex-start;
+  padding-top: 15px;
+  padding-left: 15px;
+  padding-right: 15px;
+  background: transparent;
+}
+
+/* 操作链接行 */
+.bottom-actions {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 6px;
+}
+
+.bottom-actions .action-link { cursor: pointer; }
+.bottom-actions .action-link:hover { color: #333; }
+.bottom-actions .divider { color: #ddd; margin: 0 6px; }
+
+/* 统计信息行 */
+.bottom-stats {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.bottom-stats strong { color: #333; font-weight: 500; }
+.bottom-stats .stat-sep { color: #ddd; margin: 0 8px; }
+
+/* 控件行 */
+.bottom-controls {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+/* 预览输入框 - 自适应宽度 */
+.preview-input {
+  flex: 1 1 auto;
+  max-width: 260px;
+  min-width: 80px;
+  height: 30px;
+  background: rgba(0, 0, 0, 0.05);
+  border: none;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  color: #333;
+  outline: none;
+  margin-right: 15px;
+}
+
+/* 字号控制 */
+.font-size-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  max-width: 260px;
+  min-width: 80px;
+}
+
+.size-slider {
+  flex: 1;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.10);
+  border-radius: 2px;
+  -webkit-appearance: none;
+  cursor: pointer;
+  min-width: 0;
+}
+.size-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  background: #666;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.size-slider::-webkit-slider-thumb:hover {
+  background: #333;
+}
+
+.size-input-box {
+  display: flex;
+  align-items: stretch;
+  height: 30px;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.size-input-field {
+  width: 34px;
+  height: 30px;
+  background: none;
+  border: none;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  color: #333;
+  outline: none;
+  padding: 0 4px;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+.size-input-field::-webkit-outer-spin-button,
+.size-input-field::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.size-input-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  background: rgba(0, 0, 0, 0.10);
+  font-size: 12px;
+  font-weight: 300;
+  color: #808080;
+}
+
+.size-input {
+  width: 50px;
+  height: 30px;
+  font-size: 12px;
+  font-weight: 300;
+  border: none;
+  border-radius: 8px;
+  padding: 0 8px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.05);
+  color: #333;
+  outline: none;
+}
+
+/* 弹出式字体大小输入 */
+.size-popup {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.size-popup-input {
+  width: 50px;
+  height: 30px;
+  font-size: 12px;
+  font-weight: 300;
+  border: none;
+  border-radius: 8px;
+  padding: 0 8px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.05);
+  color: #333;
+  outline: none;
+}
+
+.size-popup-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.size-popup-controls button {
+  width: 20px;
+  height: 14px;
+  background: rgba(0, 0, 0, 0.05);
+  border: none;
+  border-radius: 4px;
+  font-size: 8px;
+  color: #808080;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.size-popup-controls button:hover {
+  background: rgba(0, 0, 0, 0.10);
+  color: #333;
+}
+
+/* 操作按钮 - 连在一起 */
+.action-btns {
+  display: flex;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.action-btn {
+  width: 40px;
+  height: 30px;
+  background: rgba(0, 0, 0, 0.05);
+  border: none;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 12px;
+  font-weight: 300;
+  color: #808080;
+  cursor: pointer;
+}
+.action-btn:first-of-type { border-radius: 8px 0 0 8px; }
+.action-btn:last-of-type { border-radius: 0 8px 8px 0; }
+.action-btn:hover { background: rgba(0,0,0,0.10); color: #000; }
+.action-btn.active { background: rgba(0, 0, 0, 0.10); color: #000; }
+
+/* 空状态 */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.empty-icon { font-size: 48px; color: #ccc; margin-bottom: 12px; }
+.empty-title { font-size: 15px; font-weight: 500; margin-bottom: 6px; color: #333; }
+.empty-desc { font-size: 12px; color: #999; margin-bottom: 20px; }
+.scan-btn {
+  height: 32px;
+  padding: 0 24px;
+  background: #666;
+  border: none;
+  border-radius: 16px;
+  font-size: 13px;
+  color: #fff;
+  cursor: pointer;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 12px;
+  z-index: 100;
+}
+.toast.error { border-color: #ff4d4f; color: #ff4d4f; }
+
+/* 加载动画 */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.95);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.loading-spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid #e0e0e0;
+  border-top-color: #333;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 16px;
+}
+
+.loading-text {
+  font-size: 14px;
+  font-weight: 400;
+  color: #333;
+  font-family: 'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+
+/* 右键菜单 */
+.context-menu {
+  position: fixed;
+  min-width: 140px;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  z-index: 1000;
+  padding: 4px 0;
+}
+.context-header { padding: 6px 10px; font-size: 12px; font-weight: 500; border-bottom: 1px solid #eee; }
+.context-item { padding: 5px 10px; font-size: 12px; color: #666; cursor: pointer; }
+.context-item:hover { background: #f5f5f5; color: #333; }
+.context-item.danger:hover { background: #fff1f0; color: #ff4d4f; }
+.context-divider { height: 1px; background: #eee; margin: 4px 0; }
+
+/* 批量选择复选框 */
+.card-checkbox {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+}
+
+.checkbox {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.checkbox.checked {
+  background: #333;
+  border-color: #333;
+}
+
+.checkmark {
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* 卡片选中状态 */
+.font-card.selected {
+  background: #e8e8e8;
+}
+
+/* 已选数量显示 */
+.selected-count {
+  font-size: 12px;
+  color: #333;
+  font-weight: 400;
+  padding: 0 8px;
+  line-height: 30px;
+}
+
+/* 字族开关 loading 状态 */
+.family-toggle.loading {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.family-toggle.loading .family-status {
+  animation: pulse 0.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}

@@ -1,0 +1,72 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+
+// 声明 Tauri 内部 API 类型
+declare global {
+  interface Window {
+    __TAURI_INTERNALS__?: {
+      invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
+      transformCallback: (callback: () => void, once?: boolean) => string
+      unregisterCallback: (id: string) => void
+      convertFileSrc: (path: string) => string
+    }
+  }
+}
+
+// 开发模式模拟 Tauri API
+if (import.meta.env.DEV && !window.__TAURI_INTERNALS__) {
+  const mockFonts = [
+    { family: "Noto Sans", style: "Regular", weight: 400, is_italic: false, path: "/usr/share/fonts/noto/NotoSans-Regular.ttf", file_size: 245678, is_variable: true, format: "TTF" },
+    { family: "Noto Sans", style: "Bold", weight: 700, is_italic: false, path: "/usr/share/fonts/noto/NotoSans-Bold.ttf", file_size: 267890, is_variable: false, format: "TTF" },
+    { family: "Noto Serif", style: "Regular", weight: 400, is_italic: false, path: "/usr/share/fonts/noto/NotoSerif-Regular.ttf", file_size: 234567, is_variable: true, format: "TTF" },
+    { family: "DejaVu Sans", style: "Book", weight: 400, is_italic: false, path: "/usr/share/fonts/dejavu/DejaVuSans.ttf", file_size: 756789, is_variable: false, format: "TTF" },
+    { family: "DejaVu Sans", style: "Bold", weight: 700, is_italic: false, path: "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf", file_size: 789012, is_variable: false, format: "TTF" },
+    { family: "DejaVu Sans Mono", style: "Book", weight: 400, is_italic: false, path: "/usr/share/fonts/dejavu/DejaVuSansMono.ttf", file_size: 654321, is_variable: false, format: "TTF" },
+    { family: "Liberation Sans", style: "Regular", weight: 400, is_italic: false, path: "/usr/share/fonts/liberation/LiberationSans-Regular.ttf", file_size: 345678, is_variable: false, format: "TTF" },
+    { family: "Roboto", style: "Regular", weight: 400, is_italic: false, path: "/usr/share/fonts/roboto/Roboto-Regular.ttf", file_size: 168432, is_variable: true, format: "TTF" },
+    { family: "Roboto", style: "Italic", weight: 400, is_italic: true, path: "/usr/share/fonts/roboto/Roboto-Italic.ttf", file_size: 156789, is_variable: false, format: "TTF" },
+    { family: "Source Code Pro", style: "Regular", weight: 400, is_italic: false, path: "/usr/share/fonts/source-code-pro/SourceCodePro-Regular.otf", file_size: 198765, is_variable: false, format: "OTF" },
+  ];
+  
+  const disabledFonts = new Set<string>();
+  
+  window.__TAURI_INTERNALS__ = {
+    invoke: async (cmd: string, args?: Record<string, unknown>) => {
+      console.log(`[Mock Tauri] invoke: ${cmd}`, args);
+      
+      switch (cmd) {
+        case 'scan_fonts':
+          await new Promise(r => setTimeout(r, 500));
+          return { count: mockFonts.length, fonts: mockFonts, elapsed_ms: 123, errors: [] };
+        case 'get_disabled_fonts':
+          return Array.from(disabledFonts);
+        case 'disable_font':
+          disabledFonts.add(args?.path as string);
+          return 'Font disabled';
+        case 'enable_font':
+          disabledFonts.delete(args?.path as string);
+          return 'Font enabled';
+        case 'refresh_font_cache':
+          await new Promise(r => setTimeout(r, 300));
+          return 'Font cache refreshed';
+        default:
+          return null;
+      }
+    },
+    transformCallback: (_callback: () => void, _once?: boolean) => {
+      return Math.random().toString(36).slice(2);
+    },
+    unregisterCallback: (_id: string) => {},
+    convertFileSrc: (path: string) => `file://${path}`,
+  };
+  
+  console.log('[Dev Mode] Mock Tauri API installed');
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
