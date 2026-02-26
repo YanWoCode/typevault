@@ -168,6 +168,14 @@ body {
   transition: font-weight 0.15s, color 0.15s;
 }
 
+/* 字体数量显示 */
+.nav-count {
+  margin-left: auto;
+  margin-right: 10px;
+  font-size: 11px;
+  color: rgba(0, 0, 0, 0.40);
+}
+
 /* 选中状态文字变黑 */
 .nav-item.active .nav-text {
   font-weight: 500;
@@ -3021,4 +3029,136 @@ body {
 .app-layout.dark-mode .font-detail-note {
   border-color: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.40);
+}
+
+
+/* ============================================
+   窗口模式（宽度 >= 500px）
+   上栏：15px边距 + 30px控件行 = 45px
+   下栏：95px（保持不变）
+   ============================================ */
+
+/* 窗口模式 - 主区域宽度自适应 */
+.app-layout.window-mode .main-area {
+  width: auto;
+  flex: 1;
+}
+
+/* 窗口模式 - 上栏一行布局 */
+.app-layout.window-mode .main-top {
+  height: 60px;
+  flex-direction: row;
+  align-items: center;
+  padding: 15px 15px 15px 15px;
+}
+
+/* 窗口模式下：搜索+字族在左，控制按钮在右对齐 */
+.app-layout.window-mode .top-row-first {
+  margin: 0;
+  height: 30px;
+  order: 2;
+  flex-shrink: 0;
+}
+
+.app-layout.window-mode .top-row {
+  margin: 0;
+  flex-shrink: 0;
+  order: 1;
+  gap: 15px;
+}
+
+/* 搜索框宽度固定260px（和卡片同步） */
+.app-layout.window-mode .search-box {
+  width: 260px;
+  max-width: 260px;
+}
+
+/* 拖拽区域占据中间空白 */
+.app-layout.window-mode .drag-area {
+  position: absolute;
+  left: 130px;
+  right: 130px;
+  top: 15px;
+  height: 30px;
+}
+
+/* 窗口模式 - 下栏保持不变 */
+.app-layout.window-mode .main-bottom {
+  height: 95px;
+}
+
+/* 预览输入框宽度固定260px（和卡片同步） */
+.app-layout.window-mode .preview-input {
+  width: 260px;
+  max-width: 260px;
+  height: 30px;
+  flex: none;
+}
+
+/* 字号控制和输入框对齐 */
+.app-layout.window-mode .bottom-row {
+  flex-shrink: 0;
+}
+
+.app-layout.window-mode .font-size-control {
+  margin-right: 15px;
+}
+
+/* 窗口模式 - 卡片网格多列 */
+.app-layout.window-mode .font-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 15px;
+}
+
+.app-layout.window-mode .font-card {
+  width: 100%;
+}
+
+/* 窗口模式 - 左边栏宽度130px */
+.app-layout.window-mode .sidebar {
+  width: 130px;
+}
+
+.app-layout.window-mode .sidebar-top {
+  height: 60px;
+}
+
+.app-layout.window-mode .sidebar-top::after {
+  width: 130px;
+}
+
+.app-layout.window-mode .sidebar-logo {
+  font-size: 14px;
+}
+
+.app-layout.window-mode .nav-item {
+  padding-left: 10px;
+}
+
+.app-layout.window-mode .nav-sub-item {
+  justify-content: flex-start;
+  padding-left: 16px;
+}
+
+.app-layout.window-mode .nav-sub-divider {
+  margin: 8px 16px;
+}
+
+/* 窗口模式 - 底部保持三行，高度95px */
+.app-layout.window-mode .sidebar-footer {
+  height: 95px;
+}
+
+.app-layout.window-mode .footer-divider {
+  width: 130px;
+}
+
+/* 窗口模式深色模式 */
+.app-layout.window-mode.dark-mode .main-top {
+  background: #1a1a1a;
+}
+
+.app-layout.window-mode.dark-mode .main-bottom {
+  background: #1a1a1a;
 }

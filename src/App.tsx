@@ -364,6 +364,20 @@ function App() {
     return saved !== null ? saved === 'true' : false
   })
   
+  // 窗口宽度监听 - 响应式布局
+  const [windowWidth, setWindowWidth] = useState(() => window.innerWidth)
+  
+  // 布局模式：sidebar（边栏模式）或 window（窗口模式）
+  const layoutMode = windowWidth >= 500 ? 'window' : 'sidebar'
+  
+  useEffect(() => {
+    const handleResize = () => {
+      setWindowWidth(window.innerWidth)
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+  
   // 搜索防抖效果
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -808,54 +822,32 @@ function App() {
   }
   
   // 窗口控制菜单状态
-  const [showMaximizeMenu, setShowMaximizeMenu] = useState(false)
   const [showSettingsMenu, setShowSettingsMenu] = useState(false)
-  const maximizeMenuTimeoutRef = useRef<number | null>(null)
 
   // 窗口控制
   const handleMinimize = () => appWindow.minimize()
-  const handleMaximize = () => {
-    setShowMaximizeMenu(false)
-    appWindow.toggleMaximize()
+  
+  // 最大化功能
+  const [isMaximized, setIsMaximized] = useState(false)
+  
+  const handleMaximize = async () => {
+    try {
+      if (isMaximized) {
+        await appWindow.unmaximize()
+        setIsMaximized(false)
+      } else {
+        await appWindow.maximize()
+        setIsMaximized(true)
+      }
+    } catch (e) {
+      console.error('最大化失败:', e)
+    }
   }
+  
   const handleClose = () => appWindow.close()
-  
-  // 分屏功能 - 左边
-  const handleSplitLeft = async () => {
-    setShowMaximizeMenu(false)
-    setShowSettingsMenu(false)
-    const screenWidth = window.screen.availWidth
-    const screenHeight = window.screen.availHeight
-    await appWindow.setSize(new PhysicalSize(Math.floor(screenWidth / 2), screenHeight))
-    await appWindow.setPosition(new PhysicalPosition(0, 0))
-  }
-  
-  // 分屏功能 - 右边
-  const handleSplitRight = async () => {
-    setShowMaximizeMenu(false)
-    setShowSettingsMenu(false)
-    const screenWidth = window.screen.availWidth
-    const screenHeight = window.screen.availHeight
-    await appWindow.setSize(new PhysicalSize(Math.floor(screenWidth / 2), screenHeight))
-    await appWindow.setPosition(new PhysicalPosition(Math.floor(screenWidth / 2), 0))
-  }
-  
-  // 最大化按钮悬停显示菜单
-  const handleMaximizeEnter = () => {
-    if (maximizeMenuTimeoutRef.current) clearTimeout(maximizeMenuTimeoutRef.current)
-    maximizeMenuTimeoutRef.current = window.setTimeout(() => {
-      setShowMaximizeMenu(true)
-    }, 400)
-  }
-  
-  const handleMaximizeLeave = () => {
-    if (maximizeMenuTimeoutRef.current) clearTimeout(maximizeMenuTimeoutRef.current)
-    maximizeMenuTimeoutRef.current = null
-  }
   
   // 关闭菜单
   const closeAllMenus = () => {
-    setShowMaximizeMenu(false)
     setShowSettingsMenu(false)
     setShowPrimaryMenu(false)
     setShowScriptMenu(false)
@@ -966,7 +958,7 @@ function App() {
   }
 
   return (
-    <div className={`app-layout${darkMode ? ' dark-mode' : ''}`}>
+    <div className={`app-layout ${layoutMode}-mode${darkMode ? ' dark-mode' : ''}`}>
       {/* 左边栏 - 70px */}
       <aside className="sidebar">
         {/* 上栏 - 80px */}
@@ -978,7 +970,18 @@ function App() {
         
         {/* 一级栏目 */}
         <div className="sidebar-nav">
-          {primaryItems.map((item) => (
+          {primaryItems.map((item) => {
+            // 计算字体数量
+            let count = 0
+            if (item === '全部') {
+              count = fonts.length
+            } else if (item === '收藏') {
+              count = fonts.filter(f => f.is_favorite).length
+            } else if (item === '标签') {
+              count = tags.length
+            }
+            
+            return (
             <div key={item}>
               <div 
                 className={`nav-item${
@@ -992,6 +995,7 @@ function App() {
               >
                 <span className="nav-indicator"></span>
                 <span className="nav-text">{item}</span>
+                {layoutMode === 'window' && <span className="nav-count">{count}</span>}
               </div>
               {/* 二级栏目 - 只在有内容时渲染 */}
               {secondaryData[item] && secondaryData[item].length > 0 && (
@@ -1032,10 +1036,11 @@ function App() {
                 </div>
               )}
             </div>
-          ))}
+            )
+          })}
         </div>
         
-        {/* 底部操作 - 95px */}
+        {/* 底部操作 */}
         <div className="sidebar-footer">
           <div className="footer-divider"></div>
           <div className="footer-row">
@@ -1076,9 +1081,6 @@ function App() {
                       深色模式
                       <span className="menu-check">{darkMode ? '✓' : ''}</span>
                     </div>
-                    <div className="menu-item" onClick={() => { closeAllMenus() }}>窗口模式</div>
-                    <div className="menu-item" onClick={() => { closeAllMenus() }}>边栏模式</div>
-                    <div className="menu-divider"></div>
                     <div className="menu-item" onClick={() => { closeAllMenus(); setFamilyMode(!familyMode) }}>
                       字族分组
                       <span className="menu-check">{familyMode ? '✓' : ''}</span>
@@ -1103,24 +1105,9 @@ function App() {
               <button className="window-btn" onClick={handleMinimize}>
                 <MinimizeIcon />
               </button>
-              <div className="btn-wrapper">
-                <button className="window-btn" 
-                  onMouseEnter={handleMaximizeEnter}
-                  onMouseLeave={handleMaximizeLeave}
-                  onClick={handleMaximize}
-                >
-                  <LayoutIcon />
-                </button>
-                {showMaximizeMenu && (
-                  <div className="window-menu maximize-menu" 
-                    style={{ top: '50px', right: '40px' }}
-                    onMouseLeave={closeAllMenus}
-                  >
-                    <div className="menu-item" onClick={handleSplitLeft}>分屏到左侧</div>
-                    <div className="menu-item" onClick={handleSplitRight}>分屏到右侧</div>
-                  </div>
-                )}
-              </div>
+              <button className="window-btn" onClick={handleMaximize}>
+                <LayoutIcon />
+              </button>
               <button className="window-btn close-btn" onClick={handleClose}>
                 <CloseIcon />
               </button>
