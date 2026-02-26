@@ -144,6 +144,7 @@ dependencies = [
  "once_cell",
  "quick-xml 0.31.0",
  "rayon",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",

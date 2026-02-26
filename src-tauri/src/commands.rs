@@ -12,78 +12,235 @@ fn is_system_font(path: &std::path::Path) -> bool {
     path.starts_with("/usr/share/fonts/") || path.starts_with("/usr/local/share/fonts/")
 }
 
-/// 使用 ttf-parser 检测字体支持的脚本（基于字符检测）
+/// 使用 ttf-parser 检测字体支持的脚本（基于字符范围检测）
 fn detect_font_scripts(data: &[u8], face_index: u32) -> Vec<String> {
     let mut scripts = Vec::new();
     
     // 尝试解析字体
     match ttf_parser::Face::parse(data, face_index) {
         Ok(face) => {
-            // 检查常见字符范围
-            // 拉丁字母 (基本总是支持)
+            // 基本拉丁字母 - 几乎所有字体都支持
             scripts.push("Latin".to_string());
             
-            // 中文字符检测
-            let chinese_chars = ['中', '文', '字', '体', '国'];
-            let has_chinese = chinese_chars.iter().any(|&c| {
-                face.glyph_index(c).is_some()
-            });
-            if has_chinese {
-                scripts.push("Chinese".to_string());
-                scripts.push("CJK".to_string());
+            // 获取字符到字形的映射表
+            let cmap = match face.tables().cmap {
+                Some(cmap) => cmap,
+                None => return scripts,
+            };
+            
+            // 检测 CJK 统一汉字区块 (U+4E00 - U+9FFF)
+            // 这是判断中文字体的核心依据
+            let mut has_cjk = false;
+            let mut cjk_count = 0;
+            
+            // 检查常见汉字区块
+            for subtable in cmap.subtables {
+                // 抽样检查CJK区块中的多个字符
+                let cjk_samples = [
+                    // 常用汉字
+                    0x4E00, // 一
+                    0x4E8C, // 二
+                    0x4E09, // 三
+                    0x4EBA, // 人
+                    0x4E2D, // 中
+                    0x56FD, // 国
+                    0x6587, // 文
+                    0x5B57, // 字
+                    0x6C34, // 水
+                    0x706B, // 火
+                    0x5C71, // 山
+                    0x6728, // 木
+                    0x7530, // 田
+                    0x91D1, // 金
+                    0x7684, // 的
+                    0x662F, // 是
+                    0x4E0D, // 不
+                    0x4E86, // 了
+                    0x6211, // 我
+                    0x4F60, // 你
+                ];
+                
+                for cp in cjk_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        cjk_count += 1;
+                    }
+                }
             }
             
-            // 日文假名检测
-            let japanese_chars = ['あ', 'い', 'う', 'ア', 'イ', 'ウ'];
-            let has_japanese = japanese_chars.iter().any(|&c| {
-                face.glyph_index(c).is_some()
-            });
+            // 如果支持10个以上的CJK常用字，认为是中文字体
+            has_cjk = cjk_count >= 10;
+            
+            if has_cjk {
+                scripts.push("Chinese".to_string());
+            }
+            
+            // 日文假名检测 - 平假名 (U+3040-U+309F) 和 片假名 (U+30A0-U+30FF)
+            let mut has_japanese = false;
+            let mut kana_count = 0;
+            
+            for subtable in cmap.subtables {
+                // 平假名
+                let hiragana_samples = [0x3042, 0x3044, 0x3046, 0x3048, 0x304A]; // あいうえお
+                // 片假名
+                let katakana_samples = [0x30A2, 0x30A4, 0x30A6, 0x30A8, 0x30AA]; // アイウエオ
+                
+                for cp in hiragana_samples.iter().chain(katakana_samples.iter()) {
+                    if subtable.glyph_index(*cp).is_some() {
+                        kana_count += 1;
+                    }
+                }
+            }
+            
+            // 如果有假名支持，认为是日文支持
+            has_japanese = kana_count >= 3;
+            
             if has_japanese {
                 scripts.push("Japanese".to_string());
-                if !scripts.contains(&"CJK".to_string()) {
-                    scripts.push("CJK".to_string());
+            }
+            
+            // 韩文检测 - 谚文 (U+AC00-U+D7AF)
+            let mut has_korean = false;
+            let mut hangul_count = 0;
+            
+            for subtable in cmap.subtables {
+                let hangul_samples = [0xAC00, 0xAC01, 0xAE00, 0xC544, 0xD55C]; // 한글 샘플
+                
+                for cp in hangul_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        hangul_count += 1;
+                    }
                 }
             }
             
-            // 韩文检测
-            let korean_chars = ['한', '국', '글', '자'];
-            let has_korean = korean_chars.iter().any(|&c| {
-                face.glyph_index(c).is_some()
-            });
+            has_korean = hangul_count >= 3;
+            
             if has_korean {
                 scripts.push("Korean".to_string());
-                if !scripts.contains(&"CJK".to_string()) {
-                    scripts.push("CJK".to_string());
-                }
             }
             
-            // 西里尔字母检测
-            if face.glyph_index('Д').is_some() || face.glyph_index('Б').is_some() {
+            // 西里尔字母检测 (U+0400-U+04FF)
+            let mut has_cyrillic = false;
+            for subtable in cmap.subtables {
+                let cyrillic_samples = [0x0414, 0x0411, 0x0410, 0x0412, 0x0413]; // ДБАВГ
+                
+                for cp in cyrillic_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        has_cyrillic = true;
+                        break;
+                    }
+                }
+                if has_cyrillic { break; }
+            }
+            
+            if has_cyrillic {
                 scripts.push("Cyrillic".to_string());
             }
             
-            // 希腊字母检测
-            if face.glyph_index('α').is_some() || face.glyph_index('Ω').is_some() {
+            // 希腊字母检测 (U+0370-U+03FF)
+            let mut has_greek = false;
+            for subtable in cmap.subtables {
+                let greek_samples = [0x03B1, 0x03B2, 0x03B3, 0x0391, 0x03A9]; // αβγΑΩ
+                
+                for cp in greek_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        has_greek = true;
+                        break;
+                    }
+                }
+                if has_greek { break; }
+            }
+            
+            if has_greek {
                 scripts.push("Greek".to_string());
             }
             
-            // 阿拉伯文检测
-            if face.glyph_index('ا').is_some() || face.glyph_index('ب').is_some() {
+            // 阿拉伯文检测 (U+0600-U+06FF)
+            let mut has_arabic = false;
+            for subtable in cmap.subtables {
+                let arabic_samples = [0x0627, 0x0628, 0x062C, 0x062F, 0x0631]; // ابجدر
+                
+                for cp in arabic_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        has_arabic = true;
+                        break;
+                    }
+                }
+                if has_arabic { break; }
+            }
+            
+            if has_arabic {
                 scripts.push("Arabic".to_string());
             }
             
-            // 希伯来文检测
-            if face.glyph_index('א').is_some() || face.glyph_index('ב').is_some() {
+            // 希伯来文检测 (U+0590-U+05FF)
+            let mut has_hebrew = false;
+            for subtable in cmap.subtables {
+                let hebrew_samples = [0x05D0, 0x05D1, 0x05D2, 0x05D3, 0x05D4]; // אבגדה
+                
+                for cp in hebrew_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        has_hebrew = true;
+                        break;
+                    }
+                }
+                if has_hebrew { break; }
+            }
+            
+            if has_hebrew {
                 scripts.push("Hebrew".to_string());
             }
             
-            // 泰文检测
-            if face.glyph_index('ก').is_some() || face.glyph_index('ข').is_some() {
+            // 泰文检测 (U+0E00-U+0E7F)
+            let mut has_thai = false;
+            for subtable in cmap.subtables {
+                let thai_samples = [0x0E01, 0x0E02, 0x0E03, 0x0E04, 0x0E05]; // กขฃคฅ
+                
+                for cp in thai_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        has_thai = true;
+                        break;
+                    }
+                }
+                if has_thai { break; }
+            }
+            
+            if has_thai {
                 scripts.push("Thai".to_string());
             }
             
-            // 天城文检测
-            if face.glyph_index('अ').is_some() || face.glyph_index('आ').is_some() {
+            // 藏文检测 (U+0F00-U+0FFF)
+            let mut has_tibetan = false;
+            for subtable in cmap.subtables {
+                let tibetan_samples = [0x0F40, 0x0F41, 0x0F42, 0x0F43, 0x0F44]; // ཀཁགངཅ
+                
+                for cp in tibetan_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        has_tibetan = true;
+                        break;
+                    }
+                }
+                if has_tibetan { break; }
+            }
+            
+            if has_tibetan {
+                scripts.push("Tibetan".to_string());
+            }
+            
+            // 天城文检测 (U+0900-U+097F)
+            let mut has_devanagari = false;
+            for subtable in cmap.subtables {
+                let devanagari_samples = [0x0905, 0x0906, 0x0907, 0x0908, 0x0909]; // अआइईउ
+                
+                for cp in devanagari_samples {
+                    if subtable.glyph_index(cp).is_some() {
+                        has_devanagari = true;
+                        break;
+                    }
+                }
+                if has_devanagari { break; }
+            }
+            
+            if has_devanagari {
                 scripts.push("Devanagari".to_string());
             }
         }
@@ -146,12 +303,9 @@ pub fn scan_fonts() -> ScanResult {
                 fontdb::Style::Oblique => "Oblique",
             };
 
-            // 获取字重
-            let weight = face.weight.0;
-
             // 快速解析：只读取必要的表，不加载整个字体
-            let (is_variable, is_italic, preferred_family, family_zh, postscript_name, scripts) = 
-                parse_font_details_with_scripts(&path).unwrap_or((false, face.style != fontdb::Style::Normal, None, None, None, vec!["Latin".to_string()]));
+            let (is_variable, is_italic, preferred_family, family_zh, postscript_name, scripts, weight) = 
+                parse_font_details_with_scripts(&path).unwrap_or((false, face.style != fontdb::Style::Normal, None, None, None, vec!["Latin".to_string()], face.weight.0));
 
             Some(FontInfo {
                 family,
@@ -197,9 +351,24 @@ pub fn scan_fonts() -> ScanResult {
     }
 }
 
+/// 从 style 名称推断字重值
+fn infer_weight_from_style(style: &str) -> u16 {
+    let style_lower = style.to_lowercase();
+    if style_lower.contains("thin") { 100 }
+    else if style_lower.contains("extralight") || style_lower.contains("ultralight") { 200 }
+    else if style_lower.contains("light") { 300 }
+    else if style_lower.contains("medium") { 500 }
+    else if style_lower.contains("semibold") || style_lower.contains("demibold") { 600 }
+    else if style_lower.contains("bold") { 700 }
+    else if style_lower.contains("extrabold") || style_lower.contains("ultrabold") { 800 }
+    else if style_lower.contains("black") || style_lower.contains("heavy") { 900 }
+    else { 400 } // Regular
+}
+
 /// 快速解析字体详细信息（只读取文件头部，不加载整个字体）
 /// 同时检测字体支持的脚本
-fn parse_font_details_with_scripts(path: &std::path::Path) -> Option<(bool, bool, Option<String>, Option<String>, Option<String>, Vec<String>)> {
+/// 返回：(is_variable, is_italic, preferred_family, family_zh, postscript_name, scripts, weight)
+fn parse_font_details_with_scripts(path: &std::path::Path) -> Option<(bool, bool, Option<String>, Option<String>, Option<String>, Vec<String>, u16)> {
     use std::io::Read;
     use std::fs::File;
     
@@ -278,7 +447,19 @@ fn parse_font_details_with_scripts(path: &std::path::Path) -> Option<(bool, bool
             // 检测字体支持的脚本
             let scripts = detect_font_scripts(&header, 0);
             
-            Some((is_variable, is_italic, preferred_family, family_zh, postscript_name, scripts))
+            // 获取字重：优先从 OS/2 表读取，否则从名称推断
+            let weight = if let Some(os2) = face.tables().os2 {
+                os2.weight().to_number()
+            } else {
+                // 从 style 名称推断字重
+                let style_name = face.names().into_iter()
+                    .find(|name| name.name_id == ttf_parser::name_id::SUBFAMILY)
+                    .and_then(|name| name.to_string())
+                    .unwrap_or_default();
+                infer_weight_from_style(&style_name)
+            };
+            
+            Some((is_variable, is_italic, preferred_family, family_zh, postscript_name, scripts, weight))
         }
         Err(_) => {
             // 对于 TTC 文件或大文件，如果头部解析失败，回退到读取完整文件
@@ -337,7 +518,18 @@ fn parse_font_details_with_scripts(path: &std::path::Path) -> Option<(bool, bool
                     
                     let scripts = detect_font_scripts(&data, 0);
                     
-                    return Some((is_variable, is_italic, preferred_family, family_zh, postscript_name, scripts));
+                    // 获取字重：优先从 OS/2 表读取，否则从名称推断
+                    let weight = if let Some(os2) = face.tables().os2 {
+                        os2.weight().to_number()
+                    } else {
+                        let style_name = face.names().into_iter()
+                            .find(|name| name.name_id == ttf_parser::name_id::SUBFAMILY)
+                            .and_then(|name| name.to_string())
+                            .unwrap_or_default();
+                        infer_weight_from_style(&style_name)
+                    };
+                    
+                    return Some((is_variable, is_italic, preferred_family, family_zh, postscript_name, scripts, weight));
                 }
             }
             
@@ -721,5 +913,492 @@ pub fn perf_test_scan() -> serde_json::Value {
             "errors": result.errors.len(),
         },
         "avg_time_per_font_ms": full_scan_time.as_millis() as f64 / result.count as f64,
+    })
+}
+
+/// 打开备份文件夹
+#[tauri::command]
+pub fn open_backup_folder() -> Result<String, String> {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/home".to_string());
+    let backup_dir = format!("{}/.typevault/backup", home);
+    
+    // 确保目录存在
+    std::fs::create_dir_all(&backup_dir)
+        .map_err(|e| format!("创建目录失败: {}", e))?;
+    
+    // 使用 xdg-open 打开文件夹
+    std::process::Command::new("xdg-open")
+        .arg(&backup_dir)
+        .spawn()
+        .map_err(|e| format!("打开文件夹失败: {}", e))?;
+    
+    Ok(backup_dir)
+}
+
+// ==================== 应用字体使用检测 ====================
+
+use crate::app_fonts::{self, AppFontUsage};
+
+/// 获取应用的字体使用情况
+#[tauri::command]
+pub fn get_app_font_usage() -> Vec<AppFontUsage> {
+    app_fonts::detect_app_font_usage()
+}
+
+/// 检查指定字体是否被应用使用
+#[tauri::command]
+pub fn check_font_in_use(font_family: String) -> Vec<String> {
+    app_fonts::check_font_in_use(&font_family)
+}
+
+// ==================== 字体禁用/删除功能 ====================
+
+use serde::Serialize;
+use chrono::Local;
+
+#[derive(Serialize)]
+pub struct DisableResult {
+    pub success: usize,
+    pub failed: usize,
+    pub message: String,
+    pub log_file: String,
+}
+
+#[derive(Serialize, Clone)]
+pub struct DisableableFont {
+    pub family: String,
+    pub family_zh: Option<String>,
+    pub path: String,
+    pub is_system: bool,
+}
+
+#[derive(Serialize)]
+pub struct PermissionResult {
+    pub success: bool,
+    pub message: String,
+}
+
+/// 检查是否有权限操作系统字体目录
+#[tauri::command]
+pub fn check_font_permission() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let test_path = "/usr/share/fonts";
+        let path = std::path::Path::new(test_path);
+        
+        if !path.exists() {
+            return false;
+        }
+        
+        // 尝试创建一个临时文件来测试写权限
+        let test_file = path.join(".fontbox_permission_test");
+        match std::fs::File::create(&test_file) {
+            Ok(_) => {
+                let _ = std::fs::remove_file(&test_file);
+                true
+            }
+            Err(_) => false
+        }
+    }
+    
+    #[cfg(target_os = "windows")]
+    {
+        // Windows 版本待实现
+        // 需要检查是否有管理员权限（UAC）
+        false
+    }
+    
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        false
+    }
+}
+
+/// 请求字体操作权限
+#[tauri::command]
+pub fn request_font_permission() -> Result<PermissionResult, String> {
+    #[cfg(target_os = "linux")]
+    {
+        request_font_permission_linux()
+    }
+    
+    #[cfg(target_os = "windows")]
+    {
+        // Windows 版本待实现
+        // 需要使用 ShellExecute 或类似方式触发 UAC
+        Err("Windows 版本暂不支持此功能，将在后续版本中提供".to_string())
+    }
+    
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Err("当前操作系统不支持此功能".to_string())
+    }
+}
+
+/// Linux 平台请求权限（使用 pkexec）
+#[cfg(target_os = "linux")]
+fn request_font_permission_linux() -> Result<PermissionResult, String> {
+    let test_path = "/usr/share/fonts";
+    let path = std::path::Path::new(test_path);
+    
+    if !path.exists() {
+        return Err("系统字体目录不存在".to_string());
+    }
+    
+    // 使用 pkexec 执行一个简单的命令来获取管理员权限
+    // 这会弹出系统授权对话框让用户输入密码
+    let output = std::process::Command::new("pkexec")
+        .arg("touch")
+        .arg("/usr/share/fonts/.fontbox_permission_test")
+        .output();
+    
+    match output {
+        Ok(result) => {
+            if result.status.success() {
+                // 成功获取权限，清理测试文件
+                let _ = std::fs::remove_file("/usr/share/fonts/.fontbox_permission_test");
+                Ok(PermissionResult { success: true, message: "权限获取成功".to_string() })
+            } else {
+                let stderr = String::from_utf8_lossy(&result.stderr);
+                if stderr.contains("Not authorized") || stderr.contains("cancelled") {
+                    Err("用户取消了授权".to_string())
+                } else {
+                    Err(format!("授权失败: {}", stderr))
+                }
+            }
+        }
+        Err(e) => {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                Err("系统未安装 pkexec，无法弹出授权对话框。请手动使用 sudo 启动应用。".to_string())
+            } else {
+                Err(format!("执行授权命令失败: {}", e))
+            }
+        }
+    }
+}
+
+/// 获取可禁用的字体列表
+#[tauri::command]
+pub fn get_disableable_fonts() -> Result<Vec<DisableableFont>, String> {
+    #[cfg(target_os = "linux")]
+    {
+        get_disableable_fonts_linux()
+    }
+    
+    #[cfg(target_os = "windows")]
+    {
+        // Windows 版本待实现
+        // 需要扫描 C:\Windows\Fonts\ 和 %LOCALAPPDATA%\Microsoft\Windows\Fonts\
+        Err("Windows 版本暂不支持此功能，将在后续版本中提供".to_string())
+    }
+    
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Err("当前操作系统不支持此功能".to_string())
+    }
+}
+
+/// Linux 平台获取可禁用的字体列表
+#[cfg(target_os = "linux")]
+fn get_disableable_fonts_linux() -> Result<Vec<DisableableFont>, String> {
+    let system_font_dirs = ["/usr/share/fonts", "/usr/local/share/fonts"];
+    let mut fonts = Vec::new();
+    
+    for dir in system_font_dirs.iter() {
+        let font_dir = std::path::Path::new(dir);
+        if !font_dir.exists() {
+            continue;
+        }
+        
+        if let Err(e) = scan_font_dir_for_list(font_dir, &mut fonts, true) {
+            eprintln!("扫描目录 {} 失败: {}", dir, e);
+        }
+    }
+    
+    Ok(fonts)
+}
+
+/// 递归扫描字体目录，获取字体列表
+fn scan_font_dir_for_list(dir: &std::path::Path, fonts: &mut Vec<DisableableFont>, is_system: bool) -> Result<(), std::io::Error> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        
+        if path.is_dir() {
+            scan_font_dir_for_list(&path, fonts, is_system)?;
+        } else if path.is_file() {
+            // 检查是否是字体文件
+            if let Some(ext) = path.extension() {
+                let ext_str = ext.to_string_lossy().to_lowercase();
+                if ["ttf", "otf", "ttc", "woff", "woff2", "eot"].contains(&ext_str.as_str()) {
+                    // 获取文件名作为默认名称
+                    let default_name = path.file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_else(|| path.to_string_lossy().to_string());
+                    
+                    // 尝试解析字体获取名称
+                    let (family, family_zh) = match std::fs::read(&path) {
+                        Ok(data) => {
+                            let family = get_font_family_from_data(&data, default_name.clone());
+                            let family_zh = get_font_family_zh_from_data(&data);
+                            (family, family_zh)
+                        }
+                        Err(_) => {
+                            // 无法读取文件，使用文件名
+                            (default_name, None)
+                        }
+                    };
+                    
+                    fonts.push(DisableableFont {
+                        family,
+                        family_zh,
+                        path: path.to_string_lossy().to_string(),
+                        is_system,
+                    });
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// 从字体数据中获取字体名称
+fn get_font_family_from_data(data: &[u8], default_name: String) -> String {
+    match ttf_parser::Face::parse(data, 0) {
+        Ok(face) => {
+            if let Some(name) = face.names().into_iter().find(|n| n.name_id == ttf_parser::name_id::FAMILY) {
+                name.to_string().unwrap_or(default_name)
+            } else {
+                default_name
+            }
+        }
+        Err(_) => default_name
+    }
+}
+
+/// 从字体数据中获取中文名称
+fn get_font_family_zh_from_data(data: &[u8]) -> Option<String> {
+    match ttf_parser::Face::parse(data, 0) {
+        Ok(face) => {
+            for name in face.names() {
+                if name.name_id == ttf_parser::name_id::FAMILY {
+                    let lang_str = format!("{:?}", name.language());
+                    let is_chinese = lang_str.contains("zh") || lang_str.contains("Chinese") || name.language_id == 0x0804;
+                    if is_chinese {
+                        if let Some(s) = name.to_string() {
+                            return Some(s);
+                        }
+                    }
+                }
+            }
+            None
+        }
+        Err(_) => None
+    }
+}
+
+/// 执行禁用字体操作，生成记录文件
+#[tauri::command]
+pub fn execute_disable_fonts(font_paths: Vec<String>) -> Result<DisableResult, String> {
+    #[cfg(target_os = "linux")]
+    {
+        execute_disable_fonts_linux(font_paths)
+    }
+    
+    #[cfg(target_os = "windows")]
+    {
+        // Windows 版本待实现
+        // 需要：1. 重命名字体文件 2. 处理注册表项 3. 刷新字体缓存
+        Err("Windows 版本暂不支持此功能，将在后续版本中提供".to_string())
+    }
+    
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Err("当前操作系统不支持此功能".to_string())
+    }
+}
+
+/// Linux 平台执行禁用字体操作
+#[cfg(target_os = "linux")]
+fn execute_disable_fonts_linux(font_paths: Vec<String>) -> Result<DisableResult, String> {
+    let mut success = 0;
+    let mut failed = 0;
+    let mut failed_paths: Vec<String> = Vec::new();
+    let mut success_paths: Vec<String> = Vec::new();
+    
+    for path_str in font_paths {
+        let path = std::path::Path::new(&path_str);
+        if !path.exists() {
+            failed += 1;
+            failed_paths.push(format!("{} (文件不存在)", path_str));
+            continue;
+        }
+        
+        // 重命名为 .disabled 后缀
+        let new_path = format!("{}.disabled", path_str);
+        match std::fs::rename(path, &new_path) {
+            Ok(_) => {
+                success += 1;
+                success_paths.push(path_str);
+            }
+            Err(e) => {
+                failed += 1;
+                failed_paths.push(format!("{} ({})", path_str, e));
+            }
+        }
+    }
+    
+    // 生成记录文件
+    let log_dir = std::env::var("HOME")
+        .map(|h| format!("{}/.local/share/fontbox", h))
+        .unwrap_or_else(|_| "/tmp/fontbox".to_string());
+    
+    let _ = std::fs::create_dir_all(&log_dir);
+    
+    let timestamp = Local::now().format("%Y%m%d_%H%M%S");
+    let log_file = format!("{}/disable_log_{}.txt", log_dir, timestamp);
+    
+    let log_content = format!(
+        "字体禁用记录\n================\n时间: {}\n\n成功 ({}) 个:\n{}\n\n失败 ({}) 个:\n{}\n",
+        Local::now().format("%Y-%m-%d %H:%M:%S"),
+        success,
+        success_paths.join("\n"),
+        failed,
+        failed_paths.join("\n")
+    );
+    
+    if let Err(e) = std::fs::write(&log_file, log_content) {
+        eprintln!("写入记录文件失败: {}", e);
+    }
+    
+    let message = format!(
+        "成功禁用 {} 个字体，失败 {} 个。\n记录已保存到: {}",
+        success, failed, log_file
+    );
+    
+    Ok(DisableResult {
+        success,
+        failed,
+        message,
+        log_file,
+    })
+}
+
+/// 执行删除字体操作（先备份再删除）
+#[tauri::command]
+pub fn execute_delete_fonts(font_paths: Vec<String>) -> Result<DisableResult, String> {
+    #[cfg(target_os = "linux")]
+    {
+        execute_delete_fonts_linux(font_paths)
+    }
+    
+    #[cfg(target_os = "windows")]
+    {
+        Err("Windows 版本暂不支持此功能，将在后续版本中提供".to_string())
+    }
+    
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Err("当前操作系统不支持此功能".to_string())
+    }
+}
+
+/// Linux 平台执行删除字体操作
+#[cfg(target_os = "linux")]
+fn execute_delete_fonts_linux(font_paths: Vec<String>) -> Result<DisableResult, String> {
+    let mut success = 0;
+    let mut failed = 0;
+    let mut failed_paths: Vec<String> = Vec::new();
+    let mut success_paths: Vec<String> = Vec::new();
+    
+    // 获取备份管理器
+    let manager = get_backup_manager();
+    let fc_manager = FontConfigManager::global();
+    
+    for path_str in font_paths {
+        let path = std::path::Path::new(&path_str);
+        if !path.exists() {
+            // 检查是否是已禁用的文件
+            let disabled_path = format!("{}.disabled", path_str);
+            if std::path::Path::new(&disabled_path).exists() {
+                // 删除已禁用的文件
+                match std::fs::remove_file(&disabled_path) {
+                    Ok(_) => {
+                        success += 1;
+                        success_paths.push(format!("{} (已禁用)", path_str));
+                    }
+                    Err(e) => {
+                        failed += 1;
+                        failed_paths.push(format!("{} ({})", path_str, e));
+                    }
+                }
+                continue;
+            }
+            
+            failed += 1;
+            failed_paths.push(format!("{} (文件不存在)", path_str));
+            continue;
+        }
+        
+        // 先备份
+        let backup_result = manager.backup_font(&path_str, None, None);
+        if let Err(e) = backup_result {
+            failed += 1;
+            failed_paths.push(format!("{} (备份失败: {})", path_str, e));
+            continue;
+        }
+        
+        // 从 fontconfig 禁用列表移除（如果存在）
+        let _ = fc_manager.enable_font(&path_str);
+        
+        // 删除文件
+        match std::fs::remove_file(path) {
+            Ok(_) => {
+                success += 1;
+                success_paths.push(path_str);
+            }
+            Err(e) => {
+                failed += 1;
+                failed_paths.push(format!("{} ({})", path_str, e));
+            }
+        }
+    }
+    
+    // 刷新字体缓存
+    let _ = fc_manager.refresh_cache();
+    
+    // 生成记录文件
+    let log_dir = std::env::var("HOME")
+        .map(|h| format!("{}/.local/share/fontbox", h))
+        .unwrap_or_else(|_| "/tmp/fontbox".to_string());
+    
+    let _ = std::fs::create_dir_all(&log_dir);
+    
+    let timestamp = Local::now().format("%Y%m%d_%H%M%S");
+    let log_file = format!("{}/delete_log_{}.txt", log_dir, timestamp);
+    
+    let log_content = format!(
+        "字体删除记录\n================\n时间: {}\n\n成功 ({}) 个:\n{}\n\n失败 ({}) 个:\n{}\n\n注意：删除前已自动备份到 ~/.local/share/fontbox/backups/",
+        Local::now().format("%Y-%m-%d %H:%M:%S"),
+        success,
+        success_paths.join("\n"),
+        failed,
+        failed_paths.join("\n")
+    );
+    
+    if let Err(e) = std::fs::write(&log_file, log_content) {
+        eprintln!("写入记录文件失败: {}", e);
+    }
+    
+    let message = format!(
+        "成功删除 {} 个字体，失败 {} 个。\n已备份到: ~/.local/share/fontbox/backups/\n记录文件: {}",
+        success, failed, log_file
+    );
+    
+    Ok(DisableResult {
+        success,
+        failed,
+        message,
+        log_file,
     })
 }

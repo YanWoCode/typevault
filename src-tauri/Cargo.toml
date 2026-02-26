@@ -69,3 +69,6 @@ fs2 = "0.4"
 # 并行处理
 rayon = "1.10"
 tauri-plugin-dialog = "2.6.0"
+
+# 正则表达式
+regex = "1.10"

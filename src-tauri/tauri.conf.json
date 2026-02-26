@@ -13,15 +13,16 @@
     "windows": [
       {
         "title": "字匣 TypeVault",
-        "width": 1000,
-        "height": 690,
-        "minWidth": 1000,
-        "maxWidth": 1000,
-        "minHeight": 500,
+        "width": 360,
+        "height": 813,
+        "minWidth": 360,
+        "minHeight": 813,
+        "x": 50,
+        "y": 50,
         "resizable": true,
         "fullscreen": false,
         "decorations": false,
-        "center": true
+        "center": false
       }
     ],
     "security": {

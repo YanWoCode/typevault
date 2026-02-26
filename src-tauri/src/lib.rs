@@ -3,6 +3,7 @@ mod font;
 mod fontconfig;
 mod preview;
 mod backup;
+mod app_fonts;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -42,6 +43,14 @@ pub fn run() {
             commands::import_font,
             commands::batch_import_fonts,
             commands::perf_test_scan,
+            commands::open_backup_folder,
+            commands::get_app_font_usage,
+            commands::check_font_in_use,
+            commands::check_font_permission,
+            commands::request_font_permission,
+            commands::get_disableable_fonts,
+            commands::execute_disable_fonts,
+            commands::execute_delete_fonts,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
