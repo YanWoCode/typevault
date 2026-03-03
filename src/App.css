@@ -3525,7 +3525,6 @@ body {
   background: #fff;
   border-radius: 12px;
   box-shadow: 0 -4px 0 0 rgba(0, 0, 0, 0.12) inset, 0 8px 40px rgba(0, 0, 0, 0.20);
-  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -3585,7 +3584,6 @@ body {
 .font-detail-info {
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 8px;
-  overflow: hidden;
 }
 
 .info-row {
@@ -3676,7 +3674,7 @@ body {
   border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 4px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  z-index: 100;
+  z-index: 10000;
 }
 
 .license-option {
