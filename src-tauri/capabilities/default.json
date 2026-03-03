@@ -17,6 +17,7 @@
     "core:window:allow-set-size",
     "core:window:allow-inner-size",
     "core:window:allow-set-always-on-top",
-    "dialog:default"
+    "dialog:default",
+    "shell:allow-open"
   ]
 }

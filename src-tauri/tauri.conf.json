@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "TypeVault",
   "version": "0.6.0",
-  "identifier": "com.typevault.app",
+  "identifier": "com.typevault",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",

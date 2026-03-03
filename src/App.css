@@ -2986,26 +2986,29 @@ body {
 .tag-add-btn {
   padding: 0 16px;
   height: 32px;
-  background: rgba(0, 0, 0, 0.80);
-  color: #fff;
-  border: none;
+  background: transparent;
+  color: rgba(0, 0, 0, 0.80);
+  border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: all 0.15s;
 }
 
 .tag-add-btn:hover {
-  background: rgba(0, 0, 0, 0.90);
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.20);
 }
 
 .tag-add-btn.primary {
-  background: rgba(0, 0, 0, 0.80);
-  color: #fff;
+  background: rgba(0, 0, 0, 0.06);
+  color: rgba(0, 0, 0, 0.80);
+  border: 1px solid rgba(0, 0, 0, 0.10);
 }
 
 .tag-add-btn.primary:hover {
-  background: rgba(0, 0, 0, 0.90);
+  background: rgba(0, 0, 0, 0.10);
+  border-color: rgba(0, 0, 0, 0.15);
 }
 
 .tag-check-icon {
@@ -3639,18 +3642,57 @@ body {
 }
 
 .license-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   color: rgba(0, 0, 0, 0.80);
   padding: 2px 6px;
   border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.8);
+  background: #fff;
   cursor: pointer;
-  outline: none;
+  user-select: none;
+  min-width: 50px;
 }
 
 .license-select:hover {
   border-color: rgba(0, 0, 0, 0.20);
+}
+
+.license-arrow {
+  font-size: 8px;
+  opacity: 0.6;
+}
+
+.license-options {
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  right: -1px;
+  margin-top: 2px;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 100;
+}
+
+.license-option {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.80);
+  cursor: pointer;
+}
+
+.license-option:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.license-option.active {
+  background: rgba(0, 0, 0, 0.08);
+  font-weight: 500;
 }
 
 .info-value.path-value {
@@ -4616,12 +4658,14 @@ body.dark-mode .window-btn:hover {
 }
 
 .app-layout.dark-mode .tag-add-btn {
-  background: rgba(255, 255, 255, 0.80);
-  color: #1a1a1a;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.80);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
 .app-layout.dark-mode .tag-add-btn:hover {
-  background: rgba(255, 255, 255, 0.90);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .app-layout.dark-mode .tag-add-btn.primary {
@@ -4757,11 +4801,27 @@ body.dark-mode .window-btn:hover {
   color: rgba(255, 255, 255, 0.80);
   border-color: rgba(255, 255, 255, 0.12);
   background: rgba(42, 42, 42, 0.8);
-  color-scheme: dark;
 }
 
 .app-layout.dark-mode .license-select:hover {
   border-color: rgba(255, 255, 255, 0.20);
+}
+
+.app-layout.dark-mode .license-options {
+  background: #2a2a2a;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.app-layout.dark-mode .license-option {
+  color: rgba(255, 255, 255, 0.80);
+}
+
+.app-layout.dark-mode .license-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.app-layout.dark-mode .license-option.active {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .app-layout.dark-mode .info-value.path-value {
@@ -6174,6 +6234,25 @@ body.dark-mode .window-btn:hover {
   line-height: 1.6;
 }
 
+.about-links {
+  text-align: center;
+  padding-top: 8px;
+}
+.about-link {
+  color: rgba(0, 0, 0, 0.60);
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 12px;
+}
+.about-link:hover {
+  color: rgba(0, 0, 0, 0.90);
+  text-decoration: underline;
+}
+.link-sep {
+  color: rgba(0, 0, 0, 0.30);
+  margin: 0 8px;
+}
+
 .about-copyright {
   text-align: center;
   font-size: 10px;
@@ -6259,6 +6338,25 @@ body.dark-mode .window-btn:hover {
 .app-layout.dark-mode .about-privacy-content,
 .app-layout.dark-mode .about-disclaimer-content {
   color: #999;
+}
+
+.about-links {
+  text-align: center;
+  padding-top: 8px;
+}
+.about-link {
+  color: rgba(0, 0, 0, 0.60);
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 12px;
+}
+.about-link:hover {
+  color: rgba(0, 0, 0, 0.90);
+  text-decoration: underline;
+}
+.link-sep {
+  color: rgba(0, 0, 0, 0.30);
+  margin: 0 8px;
 }
 
 .app-layout.dark-mode .about-copyright {

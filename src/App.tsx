@@ -7,6 +7,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { invoke } from '@tauri-apps/api/core'
+import { open as openUrl } from '@tauri-apps/plugin-shell'
 import { OverlayScrollbars } from 'overlayscrollbars'
 import './App.css'
 import logoIcon from './icons/logo.svg'
@@ -712,6 +713,9 @@ function App() {
   const [weightDropdownFont, setWeightDropdownFont] = useState<string | null>(null)
   const [weightDropdownUp, setWeightDropdownUp] = useState(false)
   const [selectedWeightIndex, setSelectedWeightIndex] = useState<Record<string, number>>({})
+  
+  // 授权状态下拉菜单
+  const [licenseDropdownOpen, setLicenseDropdownOpen] = useState(false)
   
   // 卡片右键菜单
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; font: any; familyKey: string } | null>(null)
@@ -3680,20 +3684,30 @@ function App() {
                   <div className="info-cell"><span className="info-label">可变字体</span><span className="info-value">{detailFont.is_variable ? '是' : '否'}</span></div>
                   <div className="info-cell"><span className="info-label">授权状态</span>
                     <span className="info-value">
-                      <select 
+                      <div
                         className="license-select"
-                        value={getLicenseStatus(detailFont)}
-                        onChange={(e) => {
-                          if (detailFont.path) {
-                            saveUserLicense(detailFont.path, e.target.value)
-                          }
-                        }}
+                        onClick={() => setLicenseDropdownOpen(!licenseDropdownOpen)}
                       >
-                        <option value="免费">免费</option>
-                        <option value="个人">个人</option>
-                        <option value="付费">付费</option>
-                        <option value="未知">未知</option>
-                      </select>
+                        <span>{getLicenseStatus(detailFont)}</span>
+                        <span className="license-arrow">▼</span>
+                        {licenseDropdownOpen && (
+                          <div className="license-options">
+                            {['免费', '个人', '付费', '未知'].map(opt => (
+                              <div
+                                key={opt}
+                                className={`license-option${getLicenseStatus(detailFont) === opt ? ' active' : ''}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (detailFont.path) {
+                                    saveUserLicense(detailFont.path, opt);
+                                  }
+                                  setLicenseDropdownOpen(false);
+                                }}
+                              >{opt}</div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </span>
                   </div>
                 </div>
@@ -3860,9 +3874,9 @@ function App() {
                 Core Design & Logic by bylke (TypeVault), 2026
               </div>
               <div className="about-links">
-                <a href="https://gitee.com/buyike/typevault" target="_blank" rel="noopener noreferrer">Gitee</a>
+                <span className="about-link" onClick={() => openUrl("https://gitee.com/buyike/typevault")}>Gitee</span>
                 <span className="link-sep">|</span>
-                <a href="https://gitcode.com/buyike/TypeVault" target="_blank" rel="noopener noreferrer">GitCode</a>
+                <span className="about-link" onClick={() => openUrl("https://gitcode.com/buyike/TypeVault")}>GitCode</span>
               </div>
             </div>
           </div>
