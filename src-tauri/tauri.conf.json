@@ -39,6 +39,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "shortDescription": "A local font management tool",
+    "longDescription": "TypeVault is a free and open-source local font management tool for managing, previewing, and comparing fonts.",
+    "category": "Utility"
   }
 }

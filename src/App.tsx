@@ -2005,7 +2005,7 @@ function App() {
       <aside className="sidebar">
         {/* 上栏 - 80px */}
         <div className="sidebar-top" data-tauri-drag-region>
-          <div className="sidebar-logo">
+          <div className="sidebar-logo" onClick={() => setShowAboutDialog(true)}>
             <img src={logoIcon} alt="字匣" className="logo-img" />
           </div>
         </div>
@@ -2142,7 +2142,7 @@ function App() {
         {/* 上栏 - 80px */}
         <header className="main-top" data-tauri-drag-region>
           <div className="top-row-first">
-            <div className="drag-area" data-tauri-drag-region></div>
+            <div className="drag-area" data-tauri-drag-region onClick={() => setShowAboutDialog(true)}></div>
             <div className="window-controls">
               <div className="btn-wrapper">
                 <button className="window-btn" 
@@ -2382,6 +2382,10 @@ function App() {
                         fontSize: `${fontSize}px`,
                         fontFamily: `"${currentFont.family}"`,
                         height: `${fontSize + 18}px`
+                      }}
+                      onClick={() => {
+                        setDetailFont(currentFont)
+                        setShowFontDetail(true)
                       }}
                     >
                       {previewText}
@@ -3855,6 +3859,11 @@ function App() {
               <div className="about-copyright">
                 Core Design & Logic by bylke (TypeVault), 2026
               </div>
+              <div className="about-links">
+                <a href="https://gitee.com/buyike/typevault" target="_blank" rel="noopener noreferrer">Gitee</a>
+                <span className="link-sep">|</span>
+                <a href="https://gitcode.com/buyike/TypeVault" target="_blank" rel="noopener noreferrer">GitCode</a>
+              </div>
             </div>
           </div>
         </div>
@@ -4405,7 +4414,7 @@ function App() {
                 )
               })()}
               <div className="perm-actions">
-                <button className="perm-btn confirm" onClick={() => setShowFavoriteDialog(false)}>
+                <button className="action-btn" style={{ width: 'auto', padding: '0 20px', borderRadius: '8px', border: '1px solid rgba(0,0,0,0.06)' }} onClick={() => setShowFavoriteDialog(false)}>
                   保存
                 </button>
               </div>

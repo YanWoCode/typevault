@@ -3,6 +3,11 @@
   "private": true,
   "version": "0.6.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://gitee.com/buyike/typevault.git"
+  },
+  "homepage": "https://gitee.com/buyike/typevault",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

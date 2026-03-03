@@ -42,6 +42,11 @@ TypeVault 是一款纯本地运行工具。我们不收集、不存储、不上�
 sudo dpkg -i TypeVault_0.6.0_amd64.deb
 ```
 
+## 仓库地址
+
+- Gitee: https://gitee.com/buyike/typevault
+- GitCode: https://gitcode.com/buyike/TypeVault
+
 ## 开源协议
 
 本项目基于 [MIT License](./LICENSE) 开源。

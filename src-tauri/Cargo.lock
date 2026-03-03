@@ -128,39 +128,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f202df86484c868dbad7eaa557ef785d5c66295e41b460ef922eca0723b842c"
 
 [[package]]
-name = "app"
-version = "0.1.0"
-dependencies = [
- "ab_glyph",
- "anyhow",
- "base64 0.22.1",
- "chrono",
- "dirs 5.0.1",
- "fontconfig",
- "fontdb",
- "fs2",
- "image",
- "log",
- "lru",
- "once_cell",
- "quick-xml 0.31.0",
- "rayon",
- "regex",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-log",
- "tauri-plugin-shell",
- "thiserror 1.0.69",
- "tokio",
- "ttf-parser 0.24.1",
-]
-
-[[package]]
 name = "arbitrary"
 version = "1.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5068,6 +5035,39 @@ name = "typenum"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "562d481066bde0658276a35467c4af00bdc6ee726305698a55b86e61d7ad82bb"
+
+[[package]]
+name = "typevault"
+version = "0.6.0"
+dependencies = [
+ "ab_glyph",
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "dirs 5.0.1",
+ "fontconfig",
+ "fontdb",
+ "fs2",
+ "image",
+ "log",
+ "lru",
+ "once_cell",
+ "quick-xml 0.31.0",
+ "rayon",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-log",
+ "tauri-plugin-shell",
+ "thiserror 1.0.69",
+ "tokio",
+ "ttf-parser 0.24.1",
+]
 
 [[package]]
 name = "unic-char-property"
