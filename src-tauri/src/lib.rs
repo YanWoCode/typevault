@@ -1,5 +1,9 @@
+// Copyright (c) 2026 bylke (TypeVault)
+// Licensed under the MIT License.
+//
+
 mod commands;
-mod font;
+pub mod font;
 mod fontconfig;
 mod preview;
 mod backup;
@@ -9,7 +13,11 @@ mod app_fonts;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_shell::init())
         .setup(|app| {
+            // 启动日志 - 版权标记
+            println!("TypeVault initialized. Original Project by bylke.");
+            
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
@@ -27,6 +35,8 @@ pub fn run() {
             commands::disable_directory,
             commands::enable_directory,
             commands::get_disabled_fonts,
+            commands::get_disabled_fonts_with_info,
+            commands::load_cached_fonts,
             commands::refresh_font_cache,
             commands::batch_disable_fonts,
             commands::batch_enable_fonts,
@@ -51,6 +61,14 @@ pub fn run() {
             commands::get_disableable_fonts,
             commands::execute_disable_fonts,
             commands::execute_delete_fonts,
+            commands::detect_duplicates,
+            commands::open_file_in_manager,
+            commands::check_font_operation,
+            commands::get_core_font_report,
+            commands::get_core_font_settings,
+            commands::save_core_font_settings,
+            commands::reset_to_default,
+            commands::export_font,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

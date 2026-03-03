@@ -1,3 +1,7 @@
+// Copyright (c) 2026 bylke (TypeVault)
+// Licensed under the MIT License.
+//
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;

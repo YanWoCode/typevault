@@ -1,3 +1,7 @@
+// Copyright (c) 2026 bylke (TypeVault)
+// Licensed under the MIT License.
+//
+
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use image::{ImageBuffer, Rgba, RgbaImage};
 use lru::LruCache;

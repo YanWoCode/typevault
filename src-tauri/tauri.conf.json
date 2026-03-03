@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "TypeVault",
-  "version": "0.1.0",
+  "version": "0.6.0",
   "identifier": "com.typevault.app",
   "build": {
     "frontendDist": "../dist",
@@ -13,20 +13,21 @@
     "windows": [
       {
         "title": "字匣 TypeVault",
-        "width": 360,
-        "height": 813,
-        "minWidth": 360,
-        "minHeight": 813,
+        "width": 675,
+        "height": 800,
+        "minWidth": 380,
+        "minHeight": 800,
         "x": 50,
         "y": 50,
         "resizable": true,
         "fullscreen": false,
         "decorations": false,
-        "center": false
+        "center": false,
+        "backgroundColor": "#ffffff"
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self'"
     }
   },
   "bundle": {

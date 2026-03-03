@@ -1,3 +1,7 @@
+// Copyright (c) 2026 bylke (TypeVault)
+// Licensed under the MIT License.
+//
+
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, params};

@@ -1,73 +1,51 @@
-# React + TypeScript + Vite
+# TypeVault 字匣
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+自研自用、免费开源的本地字体管理工具！
 
-Currently, two official plugins are available:
+## ⚠️ 免责声明
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+**系统级风险**：本工具旨在帮助用户管理并清理系统级字体文件（如 /usr/share/fonts）。此操作具有潜在风险，不当使用可能导致系统界面字体丢失、乱码或应用程序显示异常。
 
-## React Compiler
+**按原样提供**：本软件开发以自用为主。软件按"原样"(AS-IS) 提供，不提供任何形式的明示或暗示担保，包括但不限于适销性、特定用途适用性或非侵权性。
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+**责任自负**：用户使用本软件进行任何删除、修改操作前，必须自行备份重要数据。因使用本软件导致的任何直接、间接、偶然或必然的损失（包括系统崩溃、数据丢失、业务中断等），开发者不承担任何法律责任或经济赔偿责任。
 
-## Expanding the ESLint configuration
+**备份机制**：虽然本软件内置了"自动备份与一键还原"功能，但这仅作为辅助安全措施，不能保证 100% 恢复成功。用户应始终保留系统级的完整备份（如 Timeshift 快照）。
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+**同意条款**：一旦您运行本软件并执行字体删除操作，即视为您已完全阅读并同意上述免责条款，并自愿承担所有风险。
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+**特别说明**：本软件完全免费，任何收费行为均为第三方冒充，请勿上当。
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## 🔒 隐私承诺
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+TypeVault 是一款纯本地运行工具。我们不收集、不存储、不上传用户的任何字体文件、系统信息或个人数据。所有操作均在您的计算机本地完成。
+
+## 功能特点
+
+- 智能分类：按语种/来源自动归类
+- 多维预览：自定义文本+多字体对比
+- 字族管理：自动聚合字重与样式
+- 批量操作：导入/启用/禁用/删除/标签/收藏
+- 安全备份：修改前自动备份+一键还原
+- 极致体验：深色模式+信息复制导出和大量实用功能
+
+## 系统要求
+
+- Linux (Deepin/Ubuntu 等)
+- fontconfig
+
+## 安装
+
+下载 `.deb` 包后安装：
+
+```bash
+sudo dpkg -i TypeVault_0.6.0_amd64.deb
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## 开源协议
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+本项目基于 [MIT License](./LICENSE) 开源。
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## 第三方依赖
+
+详见 [THIRD-PARTY.md](./THIRD-PARTY.md)

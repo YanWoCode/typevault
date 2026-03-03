@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 bylke (TypeVault)
+ * Licensed under the MIT License.
+ */
+
 /* ============================================
    字匣 TypeVault - 全局基础样式
    ============================================ */
@@ -12,6 +17,13 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  background: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.dark-mode {
+  background: #252525;
 }
 
 body {
@@ -26,6 +38,12 @@ body {
 #root {
   width: 100%;
   height: 100%;
+}
+
+/* 输入框和文本域可以选中文字 */
+input, textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 /* 选中样式 */

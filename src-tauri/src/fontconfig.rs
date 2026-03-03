@@ -1,3 +1,7 @@
+// Copyright (c) 2026 bylke (TypeVault)
+// Licensed under the MIT License.
+//
+
 use quick_xml::events::Event;
 use quick_xml::Reader;
 use serde::{Deserialize, Serialize};
