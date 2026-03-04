@@ -717,6 +717,7 @@ function App() {
   // 授权状态下拉菜单
   const [licenseDropdownOpen, setLicenseDropdownOpen] = useState(false)
   const licenseSelectRef = useRef<HTMLDivElement>(null)
+  const licenseDropdownRef = useRef<HTMLDivElement>(null)
   const [licenseDropdownPos, setLicenseDropdownPos] = useState({ top: 0, left: 0, width: 0 })
   
   // 更新下拉菜单位置
@@ -734,23 +735,25 @@ function App() {
   // 点击外部关闭下拉菜单
   useEffect(() => {
     if (!licenseDropdownOpen) return
-    
+
     const handleClickOutside = (e: MouseEvent) => {
-      // 如果点击的不是下拉菜单本身或触发按钮，则关闭
       const target = e.target as HTMLElement
-      if (licenseSelectRef.current && !licenseSelectRef.current.contains(target)) {
+      // 检查是否点击了触发按钮或下拉菜单本身
+      const clickedSelect = licenseSelectRef.current?.contains(target)
+      const clickedDropdown = licenseDropdownRef.current?.contains(target)
+      if (!clickedSelect && !clickedDropdown) {
         setLicenseDropdownOpen(false)
       }
     }
-    
-    // 延迟添加监听器，避免立即触发
+
+    // 使用捕获阶段，在 stopPropagation 之前捕获
     const timer = setTimeout(() => {
-      document.addEventListener('click', handleClickOutside)
+      document.addEventListener('click', handleClickOutside, true)
     }, 0)
-    
+
     return () => {
       clearTimeout(timer)
-      document.removeEventListener('click', handleClickOutside)
+      document.removeEventListener('click', handleClickOutside, true)
     }
   }, [licenseDropdownOpen])
   
@@ -1134,6 +1137,13 @@ function App() {
   const [step2Done, setStep2Done] = useState(false) // 第二步是否完成
   const [step3Done, setStep3Done] = useState(false) // 第三步是否完成
   
+  // 安全软件检测
+  const [securityCheck, setSecurityCheck] = useState<{
+    detected: boolean;
+    software: Array<{ name: string; process: string; description: string }>;
+    recommendation: string;
+  } | null>(null)
+  
   // 保存权限状态到localStorage
   useEffect(() => {
     if (hasPermission === true) {
@@ -1446,9 +1456,25 @@ function App() {
     }
   }
   
-  // 第一步：检测管理员权限
+  // 第一步：检测管理员权限和安全软件
   const handleStep1Auth = async () => {
     try {
+      // 先检测安全软件
+      const secCheck = await invoke<{
+        detected: boolean;
+        software: Array<{ name: string; process: string; description: string }>;
+        recommendation: string;
+      }>('check_security_software')
+      setSecurityCheck(secCheck)
+      
+      // 如果检测到安全软件，先提示用户
+      if (secCheck.detected) {
+        // 不继续权限检测，让用户先处理安全软件
+        setHasPermission(false)
+        return
+      }
+      
+      // 没有安全软件，再检测权限
       const hasPerm = await invoke<boolean>('check_font_permission')
       setHasPermission(hasPerm)
       if (hasPerm) {
@@ -3749,7 +3775,8 @@ function App() {
           </div>
           {/* 授权状态下拉菜单 - 渲染在弹窗外部避免被裁切 */}
           {licenseDropdownOpen && detailFont && (
-            <div 
+            <div
+              ref={licenseDropdownRef}
               className="license-options-fixed"
               style={{
                 top: licenseDropdownPos.top,
@@ -3894,7 +3921,7 @@ function App() {
             <div className="about-panel-body">
               <div className="about-info">
                 <img src={darkMode ? logoHorizontalDark : logoHorizontal} alt="TypeVault" className="about-logo" />
-                <div className="about-info-version">版本 0.6.0 (测试版)</div>
+                <div className="about-info-version">版本 0.6.1 (测试版)</div>
                 <div className="about-info-desc">自研自用、免费开源的本地字体管理工具！</div>
               </div>
               <div className="about-features">
@@ -3967,19 +3994,35 @@ function App() {
               <div className="help-section">
                 <div className="help-section-title">操作步骤</div>
                 <div className="help-section-desc">
+                  {/* 安全软件警告 */}
+                  {securityCheck?.detected && (
+                    <div className="security-warning">
+                      <div className="security-warning-title">⚠️ 检测到安全软件</div>
+                      <div className="security-warning-list">
+                        {securityCheck.software.map((s, i) => (
+                          <div key={i} className="security-item">
+                            <span className="security-name">{s.name}</span>
+                            <span className="security-desc">{s.description}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="security-recommendation">{securityCheck.recommendation}</div>
+                    </div>
+                  )}
                   <div className="step-item">
                     <span className={`step-num ${step1Done ? 'done' : ''}`}>1</span>
                     <div className="step-content">
                       <strong>获取系统管理员授权</strong>
                       <div className="step-desc">
-                        {hasPermission === null && '点击右侧按钮检测当前权限状态。'}
+                        {hasPermission === null && !securityCheck?.detected && '点击右侧按钮检测当前权限状态。'}
+                        {hasPermission === null && securityCheck?.detected && '请先关闭上述安全软件，然后重新检测。'}
                         {hasPermission === true && '✓ 权限检测通过，可以操作系统字体。'}
-                        {hasPermission === false && '当前权限不足，点击"获取权限"按钮，系统将弹出授权对话框。'}
+                        {hasPermission === false && !securityCheck?.detected && '当前权限不足，点击"获取权限"按钮，系统将弹出授权对话框。'}
                       </div>
                       <div className="step-btns">
                         {hasPermission === null && (
                           <button className="step-btn" onClick={handleStep1Auth}>
-                            检测权限
+                            {securityCheck?.detected ? '重新检测' : '检测权限'}
                           </button>
                         )}
                         {hasPermission === true && (
@@ -3987,7 +4030,7 @@ function App() {
                             检测通过
                           </button>
                         )}
-                        {hasPermission === false && (
+                        {hasPermission === false && !securityCheck?.detected && (
                           <>
                             <button className="step-btn" onClick={handleRequestPermission}>
                               获取权限

@@ -1,6 +1,8 @@
 #!/bin/bash
-# 修复 AppImage 图标问题
-# Tauri 生成的 AppImage 中图标符号链接指向绝对路径，需要修复
+# 修复 AppImage 问题
+# 1. 图标符号链接指向绝对路径
+# 2. WebKitGTK 找不到子进程（需要 lib -> usr/lib 软链接）
+# 3. 添加环境变量解决黑屏问题
 
 set -e
 
@@ -14,27 +16,28 @@ if [ ! -f "$APPIMAGE" ]; then
     exit 1
 fi
 
-echo "=== 修复 AppImage 图标 ==="
+echo "=== 修复 AppImage ==="
 
 # 解压 AppImage
 cd "$BUNDLE_DIR"
 rm -rf squashfs-root
 "$APPIMAGE" --appimage-extract 2>/dev/null || true
 
-# 修复符号链接
 cd squashfs-root
 
-# 删除错误的符号链接
+# 1. 修复图标符号链接
+echo "修复图标..."
 rm -f .DirIcon typevault.png 2>/dev/null || true
-
-# 复制实际图标文件
 cp usr/share/icons/hicolor/128x128/apps/typevault.png .DirIcon
 cp usr/share/icons/hicolor/128x128/apps/typevault.png typevault.png
 
-# 修复 AppRun，添加环境变量解决 WebKitGTK 黑屏问题
-if [ -f AppRun ]; then
-    echo "修复 AppRun 环境变量..."
-    cat > AppRun << 'APPRUN'
+# 2. 创建 lib -> usr/lib 软链接（修复 WebKitGTK 子进程找不到的问题）
+echo "创建 lib 软链接..."
+ln -sf usr/lib lib
+
+# 3. 修复 AppRun，添加环境变量
+echo "修复 AppRun..."
+cat > AppRun << 'APPRUN'
 #!/bin/bash
 # 解决 WebKitGTK 在某些系统上的黑屏问题
 export WEBKIT_DISABLE_DMABUF_RENDERER=1
@@ -43,11 +46,9 @@ HERE=${SELF%/*}
 EXEC="${HERE}/usr/bin/typevault"
 exec "$EXEC" "$@"
 APPRUN
-    chmod +x AppRun
-fi
+chmod +x AppRun
 
-# 重新打包 AppImage
-# 需要安装 appimagetool
+# 4. 重新打包 AppImage
 if command -v appimagetool &> /dev/null; then
     appimagetool squashfs-root "$APPIMAGE"
     echo "=== 修复完成 ==="

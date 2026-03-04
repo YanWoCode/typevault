@@ -57,6 +57,7 @@ pub fn run() {
             commands::get_app_font_usage,
             commands::check_font_in_use,
             commands::check_font_permission,
+            commands::check_security_software,
             commands::request_font_permission,
             commands::get_disableable_fonts,
             commands::execute_disable_fonts,

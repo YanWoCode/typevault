@@ -2433,6 +2433,57 @@ body {
   max-width: 380px;
 }
 
+/* 安全软件警告 */
+.security-warning {
+  background: #fff3cd;
+  border: 1px solid #ffc107;
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.security-warning-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #856404;
+  margin-bottom: 8px;
+}
+
+.security-warning-list {
+  margin-bottom: 8px;
+}
+
+.security-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+  border-bottom: 1px dashed rgba(133, 100, 4, 0.2);
+}
+
+.security-item:last-child {
+  border-bottom: none;
+}
+
+.security-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #856404;
+}
+
+.security-desc {
+  font-size: 11px;
+  color: rgba(133, 100, 4, 0.8);
+}
+
+.security-recommendation {
+  font-size: 11px;
+  color: #856404;
+  line-height: 1.4;
+  padding-top: 8px;
+  border-top: 1px solid rgba(133, 100, 4, 0.2);
+}
+
 /* 步骤向导 */
 .step-item {
   display: flex;
@@ -4515,6 +4566,33 @@ body.dark-mode .window-btn:hover {
 
 .app-layout.dark-mode .step-desc {
   color: rgba(255, 255, 255, 0.50);
+}
+
+/* 深色模式 - 安全软件警告 */
+.app-layout.dark-mode .security-warning {
+  background: rgba(255, 193, 7, 0.15);
+  border-color: rgba(255, 193, 7, 0.4);
+}
+
+.app-layout.dark-mode .security-warning-title {
+  color: #ffd54f;
+}
+
+.app-layout.dark-mode .security-name {
+  color: #ffd54f;
+}
+
+.app-layout.dark-mode .security-desc {
+  color: rgba(255, 213, 79, 0.8);
+}
+
+.app-layout.dark-mode .security-recommendation {
+  color: #ffd54f;
+  border-top-color: rgba(255, 193, 7, 0.3);
+}
+
+.app-layout.dark-mode .security-item {
+  border-bottom-color: rgba(255, 193, 7, 0.2);
 }
 
 .app-layout.dark-mode .step-btn {

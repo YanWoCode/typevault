@@ -1730,6 +1730,115 @@ pub struct PermissionResult {
     pub message: String,
 }
 
+/// 安全软件检测结果
+#[derive(Debug, Serialize)]
+pub struct SecuritySoftwareCheck {
+    /// 是否检测到安全软件
+    pub detected: bool,
+    /// 检测到的安全软件列表
+    pub software: Vec<SecuritySoftwareInfo>,
+    /// 建议
+    pub recommendation: String,
+}
+
+/// 安全软件信息
+#[derive(Debug, Serialize)]
+pub struct SecuritySoftwareInfo {
+    /// 软件名称
+    pub name: String,
+    /// 进程名
+    pub process: String,
+    /// 描述
+    pub description: String,
+}
+
+/// 检测系统中运行的安全软件
+/// 检测磐石、深度卫士等可能阻止权限申请的安全软件
+#[tauri::command]
+pub fn check_security_software() -> SecuritySoftwareCheck {
+    let known_security_software = [
+        // 磐石/深度卫士 (Deepin/UOS)
+        ("磐石防护", "deepin-defender", "Deepin/UOS 系统安全防护软件，可能阻止管理员权限申请"),
+        ("磐石防护", "panshi", "磐石安全防护进程"),
+        ("磐石防护", "defender-daemon", "磐石防护守护进程"),
+        // 其他 Linux 安全软件
+        ("360安全卫士", "360safe", "360 安全卫士 Linux 版"),
+        ("火绒安全", "huorong", "火绒安全软件"),
+        ("腾讯电脑管家", "qqmgr", "腾讯电脑管家"),
+        ("金山毒霸", "kxetray", "金山毒霸"),
+        // 通用安全相关进程
+        ("安全审计", "auditd", "Linux 审计守护进程，可能记录敏感操作"),
+    ];
+    
+    let mut detected_software = Vec::new();
+    
+    // 检查每个已知的安全软件进程
+    for (name, process, description) in known_security_software.iter() {
+        if is_process_running(process) {
+            detected_software.push(SecuritySoftwareInfo {
+                name: name.to_string(),
+                process: process.to_string(),
+                description: description.to_string(),
+            });
+        }
+    }
+    
+    let detected = !detected_software.is_empty();
+    let recommendation = if detected {
+        let names: Vec<&str> = detected_software.iter().map(|s| s.name.as_str()).collect();
+        let unique_names: Vec<&str> = names.iter().cloned().collect::<std::collections::HashSet<_>>().into_iter().collect();
+        format!(
+            "检测到 {} 正在运行，建议先关闭或暂停这些安全软件后再申请权限。关闭方式：打开对应安全软件，找到「实时防护」或「自我保护」选项并关闭。",
+            unique_names.join("、")
+        )
+    } else {
+        "未检测到已知的安全防护软件，可以正常申请权限。".to_string()
+    };
+    
+    SecuritySoftwareCheck {
+        detected,
+        software: detected_software,
+        recommendation,
+    }
+}
+
+/// 检查进程是否在运行
+fn is_process_running(process_name: &str) -> bool {
+    // 方法1: 检查 /proc 目录中的进程
+    if let Ok(entries) = std::fs::read_dir("/proc") {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            
+            // 只检查数字目录（进程ID）
+            if !name_str.chars().all(|c| c.is_ascii_digit()) {
+                continue;
+            }
+            
+            // 读取 cmdline 文件
+            let cmdline_path = entry.path().join("cmdline");
+            if let Ok(cmdline) = std::fs::read_to_string(&cmdline_path) {
+                // cmdline 使用 \0 分隔参数
+                let cmdline_lower = cmdline.to_lowercase();
+                if cmdline_lower.contains(&process_name.to_lowercase()) {
+                    return true;
+                }
+            }
+            
+            // 也检查 comm 文件（进程名）
+            let comm_path = entry.path().join("comm");
+            if let Ok(comm) = std::fs::read_to_string(&comm_path) {
+                let comm = comm.trim().to_lowercase();
+                if comm == process_name.to_lowercase() {
+                    return true;
+                }
+            }
+        }
+    }
+    
+    false
+}
+
 /// 检查是否有权限操作系统字体目录
 #[tauri::command]
 pub fn check_font_permission() -> bool {
