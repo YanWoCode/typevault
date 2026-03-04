@@ -80,12 +80,12 @@ echo "重新打包..."
 tar -czf data.tar.gz usr opt
 
 cd control_new
-tar -czf ../control-new.tar.gz .
+tar -czf ../control.tar.gz .
 cd ..
 
 # 创建新的 deb 包
 echo "创建新的 deb 包..."
-ar rcs "${OUTPUT_DEB}" debian-binary control-new.tar.gz data.tar.gz
+ar rcs "${OUTPUT_DEB}" debian-binary control.tar.gz data.tar.gz
 
 # 清理
 rm -rf "$WORK_DIR"
