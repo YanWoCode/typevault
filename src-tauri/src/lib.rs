@@ -1,4 +1,4 @@
-// Copyright (c) 2026 bylke (TypeVault)
+// Copyright (c) 2026 buyike (TypeVault)
 // Licensed under the MIT License.
 //
 
@@ -16,7 +16,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             // 启动日志 - 版权标记
-            println!("TypeVault initialized. Original Project by bylke.");
+            println!("TypeVault initialized. Original Project by buyike.");
             
             if cfg!(debug_assertions) {
                 app.handle().plugin(

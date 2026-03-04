@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 bylke (TypeVault)
+ * Copyright (c) 2026 buyike (TypeVault)
  * Licensed under the MIT License.
  */
 
@@ -3693,6 +3693,32 @@ body {
   font-weight: 500;
 }
 
+/* 授权状态下拉菜单 - fixed 定位版本 */
+.license-options-fixed {
+  position: fixed;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 10002;
+}
+
+.license-options-fixed .license-option {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.80);
+  cursor: pointer;
+}
+
+.license-options-fixed .license-option:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.license-options-fixed .license-option.active {
+  background: rgba(0, 0, 0, 0.08);
+  font-weight: 500;
+}
+
 .info-value.path-value {
   font-size: 11px;
   color: rgba(0, 0, 0, 0.50);
@@ -4819,6 +4845,23 @@ body.dark-mode .window-btn:hover {
 }
 
 .app-layout.dark-mode .license-option.active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.app-layout.dark-mode .license-options-fixed {
+  background: #2a2a2a;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.app-layout.dark-mode .license-options-fixed .license-option {
+  color: rgba(255, 255, 255, 0.80);
+}
+
+.app-layout.dark-mode .license-options-fixed .license-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.app-layout.dark-mode .license-options-fixed .license-option.active {
   background: rgba(255, 255, 255, 0.12);
 }
 

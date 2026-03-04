@@ -1,6 +1,7 @@
 #!/bin/bash
 # 重新打包 deb，将安装路径从 /usr/bin 改为 /opt/apps/typevault/files
 # 符合 Linux 应用打包规范
+# 添加环境变量解决 WebKitGTK 黑屏问题
 
 set -e
 
@@ -15,78 +16,76 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 BUNDLE_DIR="${PROJECT_ROOT}/src-tauri/target/release/bundle/deb"
-ORIG_DEB="${BUNDLE_DIR}/${APP_NAME}_${VERSION}_${ARCH}.deb"
-BACKUP_DEB="${BUNDLE_DIR}/${APP_NAME}_${VERSION}_${ARCH}_orig.deb"
+ORIG_DIR="${BUNDLE_DIR}/${APP_NAME}_${VERSION}_${ARCH}"
 OUTPUT_DEB="${BUNDLE_DIR}/${APP_NAME}_${VERSION}_${ARCH}.deb"
 WORK_DIR="${BUNDLE_DIR}/repack_work"
 
 echo "=== 重新打包 ${APP_NAME} ==="
 echo "目标路径: /opt/apps/${APP_DIR}/files"
 
-# 检查原始 deb 是否存在
-if [ ! -f "$ORIG_DEB" ]; then
-    echo "错误: 找不到原始 deb 包: $ORIG_DEB"
+# 检查 Tauri 生成的原始目录是否存在
+if [ ! -d "$ORIG_DIR" ]; then
+    echo "错误: 找不到 Tauri 生成的目录: $ORIG_DIR"
     echo "请先运行 pnpm tauri build"
     exit 1
 fi
 
-# 检查是否已有备份，没有则创建
-if [ ! -f "$BACKUP_DEB" ]; then
-    echo "创建备份: ${APP_NAME}_${VERSION}_${ARCH}_orig.deb"
-    cp "$ORIG_DEB" "$BACKUP_DEB"
-fi
-
-# 始终从备份中解压
-echo "从备份解压..."
+# 创建工作目录
+echo "准备工作目录..."
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR"
 cd "$WORK_DIR"
 
-ar x "${BACKUP_DEB}"
+# 复制原始文件
+cp "${ORIG_DIR}/debian-binary" .
+cp "${ORIG_DIR}/control.tar.gz" .
 
 # 解压 data.tar.gz
-mkdir -p data
-tar -xzf data.tar.gz -C data
+tar -xzf "${ORIG_DIR}/data.tar.gz"
 
-# 创建新的目录结构
+# 创建 opt 目录结构
 echo "重新组织文件结构..."
-mkdir -p "data/opt/apps/${APP_DIR}/files"
+mkdir -p "opt/apps/${APP_DIR}/files"
 
 # 移动可执行文件到 /opt/apps
-mv "data/usr/bin/typevault" "data/opt/apps/${APP_DIR}/files/typevault"
+mv "usr/bin/typevault" "opt/apps/${APP_DIR}/files/typevault"
 
-# 创建符号链接到 /usr/bin
-ln -sf "/opt/apps/${APP_DIR}/files/typevault" "data/usr/bin/typevault"
+# 创建包装脚本到 /usr/bin（自动设置环境变量）
+cat > "usr/bin/typevault" << 'WRAPPER'
+#!/bin/bash
+# 解决 WebKitGTK 在某些系统上的黑屏问题
+export WEBKIT_DISABLE_DMABUF_RENDERER=1
+exec /opt/apps/typevault/files/typevault "$@"
+WRAPPER
+chmod +x "usr/bin/typevault"
 
-# 更新 desktop 文件中的路径
-DESKTOP_FILE="data/usr/share/applications/TypeVault.desktop"
+# 更新 desktop 文件中的路径和环境变量
+DESKTOP_FILE="usr/share/applications/TypeVault.desktop"
 if [ -f "$DESKTOP_FILE" ]; then
     echo "更新 desktop 文件..."
-    sed -i 's|Exec=/usr/bin/typevault|Exec=/opt/apps/'"${APP_DIR}"'/files/typevault|g' "$DESKTOP_FILE"
+    sed -i 's|Exec=typevault|Exec=env WEBKIT_DISABLE_DMABUF_RENDERER=1 /opt/apps/'"${APP_DIR}"'/files/typevault|g' "$DESKTOP_FILE"
 fi
 
 # 更新 control 文件
 echo "更新 control 文件..."
 mkdir -p control_new
 tar -xzf control.tar.gz -C control_new
-NEW_SIZE=$(du -sk data | cut -f1)
+NEW_SIZE=$(du -sk usr opt | awk '{sum += $1} END {print sum}')
 sed -i "s/Installed-Size:.*/Installed-Size: ${NEW_SIZE}/" control_new/control
 # 修正 Package 名称
 sed -i 's/Package: type-vault/Package: typevault/' control_new/control
 
 # 重新打包
 echo "重新打包..."
-cd data
-tar -czf ../data.tar.gz .
-cd ..
+tar -czf data.tar.gz usr opt
 
 cd control_new
-tar -czf ../control.tar.gz .
+tar -czf ../control-new.tar.gz .
 cd ..
 
 # 创建新的 deb 包
 echo "创建新的 deb 包..."
-ar rcs "${OUTPUT_DEB}" debian-binary control.tar.gz data.tar.gz
+ar rcs "${OUTPUT_DEB}" debian-binary control-new.tar.gz data.tar.gz
 
 # 清理
 rm -rf "$WORK_DIR"
@@ -97,4 +96,4 @@ echo "输出文件: $OUTPUT_DEB"
 echo ""
 echo "安装路径:"
 echo "  可执行文件: /opt/apps/${APP_DIR}/files/typevault"
-echo "  符号链接: /usr/bin/typevault -> /opt/apps/${APP_DIR}/files/typevault"
+echo "  包装脚本: /usr/bin/typevault (已设置环境变量)"

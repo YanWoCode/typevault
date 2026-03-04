@@ -1,4 +1,4 @@
-// Copyright (c) 2026 bylke (TypeVault)
+// Copyright (c) 2026 buyike (TypeVault)
 // Licensed under the MIT License.
 //
 

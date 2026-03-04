@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2026 bylke (TypeVault)
+ * Copyright (c) 2026 buyike (TypeVault)
  * Licensed under the MIT License.
  */
 
@@ -716,6 +716,43 @@ function App() {
   
   // 授权状态下拉菜单
   const [licenseDropdownOpen, setLicenseDropdownOpen] = useState(false)
+  const licenseSelectRef = useRef<HTMLDivElement>(null)
+  const [licenseDropdownPos, setLicenseDropdownPos] = useState({ top: 0, left: 0, width: 0 })
+  
+  // 更新下拉菜单位置
+  const updateLicenseDropdownPos = () => {
+    if (licenseSelectRef.current) {
+      const rect = licenseSelectRef.current.getBoundingClientRect()
+      setLicenseDropdownPos({
+        top: rect.bottom + 4,
+        left: rect.left,
+        width: rect.width
+      })
+    }
+  }
+  
+  // 点击外部关闭下拉菜单
+  useEffect(() => {
+    if (!licenseDropdownOpen) return
+    
+    const handleClickOutside = (e: MouseEvent) => {
+      // 如果点击的不是下拉菜单本身或触发按钮，则关闭
+      const target = e.target as HTMLElement
+      if (licenseSelectRef.current && !licenseSelectRef.current.contains(target)) {
+        setLicenseDropdownOpen(false)
+      }
+    }
+    
+    // 延迟添加监听器，避免立即触发
+    const timer = setTimeout(() => {
+      document.addEventListener('click', handleClickOutside)
+    }, 0)
+    
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('click', handleClickOutside)
+    }
+  }, [licenseDropdownOpen])
   
   // 卡片右键菜单
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; font: any; familyKey: string } | null>(null)
@@ -3628,7 +3665,13 @@ function App() {
 
       {/* 字体详情对话框 */}
       {showFontDetail && detailFont && (
-        <div className="import-overlay" onClick={() => setShowFontDetail(false)}>
+        <div className="import-overlay" onClick={() => {
+          if (licenseDropdownOpen) {
+            setLicenseDropdownOpen(false)
+          } else {
+            setShowFontDetail(false)
+          }
+        }}>
           <div className="font-detail-dialog" onClick={e => e.stopPropagation()}>
             <div className="help-header">
               <span className="help-title">字体详情</span>
@@ -3685,28 +3728,15 @@ function App() {
                   <div className="info-cell"><span className="info-label">授权状态</span>
                     <span className="info-value">
                       <div
+                        ref={licenseSelectRef}
                         className="license-select"
-                        onClick={() => setLicenseDropdownOpen(!licenseDropdownOpen)}
+                        onClick={() => {
+                          updateLicenseDropdownPos()
+                          setLicenseDropdownOpen(!licenseDropdownOpen)
+                        }}
                       >
                         <span>{getLicenseStatus(detailFont)}</span>
                         <span className="license-arrow">▼</span>
-                        {licenseDropdownOpen && (
-                          <div className="license-options">
-                            {['免费', '个人', '付费', '未知'].map(opt => (
-                              <div
-                                key={opt}
-                                className={`license-option${getLicenseStatus(detailFont) === opt ? ' active' : ''}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (detailFont.path) {
-                                    saveUserLicense(detailFont.path, opt);
-                                  }
-                                  setLicenseDropdownOpen(false);
-                                }}
-                              >{opt}</div>
-                            ))}
-                          </div>
-                        )}
                       </div>
                     </span>
                   </div>
@@ -3717,6 +3747,31 @@ function App() {
               </div>
             </div>
           </div>
+          {/* 授权状态下拉菜单 - 渲染在弹窗外部避免被裁切 */}
+          {licenseDropdownOpen && detailFont && (
+            <div 
+              className="license-options-fixed"
+              style={{
+                top: licenseDropdownPos.top,
+                left: licenseDropdownPos.left,
+                width: licenseDropdownPos.width
+              }}
+              onClick={e => e.stopPropagation()}
+            >
+              {['免费', '个人', '付费', '未知'].map(opt => (
+                <div
+                  key={opt}
+                  className={`license-option${getLicenseStatus(detailFont) === opt ? ' active' : ''}`}
+                  onClick={() => {
+                    if (detailFont.path) {
+                      saveUserLicense(detailFont.path, opt);
+                    }
+                    setLicenseDropdownOpen(false);
+                  }}
+                >{opt}</div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -3846,12 +3901,12 @@ function App() {
                 <div className="about-features-title">核心功能</div>
                 <table className="help-table about-features-table">
                   <tbody>
-                    <tr><td>智能分类</td><td>按语种/来源自动归类</td></tr>
-                    <tr><td>多维预览</td><td>自定义文本+多字体对比</td></tr>
+                    <tr><td>智能分类</td><td>按语种 / 来源自动归类</td></tr>
+                    <tr><td>多维预览</td><td>自定义文本 + 多字体实时对比</td></tr>
                     <tr><td>字族管理</td><td>自动聚合字重与样式</td></tr>
-                    <tr><td>批量操作</td><td>导入/启用/禁用/删除/标签/收藏</td></tr>
-                    <tr><td>安全备份</td><td>修改前自动备份+一键还原</td></tr>
-                    <tr><td>极致体验</td><td>深色模式+信息复制导出</td></tr>
+                    <tr><td>批量操作</td><td>导入 / 启用 / 禁用 / 删除 / 标签 / 收藏</td></tr>
+                    <tr><td>安全备份</td><td>修改前自动备份 + 一键还原</td></tr>
+                    <tr><td>便捷体验</td><td>深色模式 + 信息复制导出等实用功能</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -3871,7 +3926,7 @@ function App() {
                 </div>
               </div>
               <div className="about-copyright">
-                Core Design & Logic by bylke (TypeVault), 2026
+                Core Design & Logic by buyike (TypeVault), 2026
               </div>
               <div className="about-links">
                 <span className="about-link" onClick={() => openUrl("https://gitee.com/buyike/typevault")}>Gitee</span>
