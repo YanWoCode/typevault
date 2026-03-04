@@ -43,12 +43,6 @@
   scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
 }
 
-/* 滚动容器 - 预留滚动条空间，防止布局偏移 */
-.sidebar-nav,
-.main-content {
-  scrollbar-gutter: stable;
-}
-
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
