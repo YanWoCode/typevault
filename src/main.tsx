@@ -3,10 +3,36 @@
  * Licensed under the MIT License.
  */
 
-import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Component } from 'react'
+import type { ReactNode } from 'react'
 import './index.css'
 import App from './App.tsx'
+
+// Error Boundary 组件
+class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
+  constructor(props: { children: ReactNode }) {
+    super(props)
+    this.state = { hasError: false, error: null }
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: '20px', color: '#333', fontFamily: 'system-ui' }}>
+          <h2>出错了</h2>
+          <p>{this.state.error?.message}</p>
+          <button onClick={() => window.location.reload()}>刷新页面</button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
 
 // 声明 Tauri 内部 API 类型
 declare global {
@@ -71,7 +97,7 @@ if (import.meta.env.DEV && !window.__TAURI_INTERNALS__) {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
+  <ErrorBoundary>
     <App />
-  </StrictMode>,
+  </ErrorBoundary>
 )

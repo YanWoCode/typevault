@@ -8,7 +8,6 @@ import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { invoke } from '@tauri-apps/api/core'
 import { open as openUrl } from '@tauri-apps/plugin-shell'
-import { OverlayScrollbars } from 'overlayscrollbars'
 import './App.css'
 import logoIcon from './icons/logo.svg'
 import logoHorizontal from './icons/logo-horizontal.svg'
@@ -45,48 +44,6 @@ const useWebKitDragFix = () => {
     return () => {
       document.removeEventListener('mouseup', handleGlobalMouseUp, true)
       document.removeEventListener('mouseenter', handleMouseEnter, true)
-    }
-  }, [])
-}
-
-// OverlayScrollbars hook
-const useOverlayScrollbars = () => {
-  const instancesRef = useRef<OverlayScrollbars[]>([])
-  
-  useEffect(() => {
-    // 延迟初始化，确保 DOM 已渲染
-    const timer = setTimeout(() => {
-      const elements = document.querySelectorAll('.main-content, .sidebar-nav')
-      elements.forEach((element) => {
-        const isSidebar = element.classList.contains('sidebar-nav')
-        try {
-          const instance = OverlayScrollbars(element as HTMLElement, {
-            scrollbars: {
-              theme: isSidebar ? 'os-theme-sidebar' : 'os-theme-custom',
-              autoHide: 'scroll',
-              autoHideDelay: 800,
-              clickScroll: true,
-              dragScroll: true,
-            },
-            overflow: {
-              x: 'hidden',
-              y: 'scroll',
-            },
-          })
-          instancesRef.current.push(instance)
-          console.log('OverlayScrollbars initialized for:', element.className)
-        } catch (e) {
-          console.error('OverlayScrollbars init error:', e)
-        }
-      })
-    }, 100)
-    
-    return () => {
-      clearTimeout(timer)
-      instancesRef.current.forEach((instance) => {
-        instance?.destroy()
-      })
-      instancesRef.current = []
     }
   }, [])
 }
@@ -556,9 +513,6 @@ function renderDuplicateGroups(
 }
 
 function App() {
-  // 初始化自定义滚动条
-  useOverlayScrollbars()
-  
   // WebKitGTK 拖拽修复
   useWebKitDragFix()
   
@@ -1793,6 +1747,31 @@ function App() {
   
   // 窗口控制菜单状态
   const [showSettingsMenu, setShowSettingsMenu] = useState(false)
+  
+  // 视图模式：卡片 / 列表
+  const [viewMode, setViewMode] = useState<'card' | 'list'>(() => {
+    const saved = localStorage.getItem('typevault_viewMode')
+    return (saved === 'list' ? 'list' : 'card') as 'card' | 'list'
+  })
+  
+  // 保存视图模式到 localStorage
+  useEffect(() => {
+    localStorage.setItem('typevault_viewMode', viewMode)
+  }, [viewMode])
+  
+  // 列表排序状态
+  const [listSortBy, setListSortBy] = useState<'name' | 'weight' | 'license' | 'script' | 'size' | 'source' | 'version' | 'format' | 'path'>('name')
+  const [listSortAsc, setListSortAsc] = useState(true)
+  
+  // 列表排序函数
+  const sortList = (by: typeof listSortBy) => {
+    if (listSortBy === by) {
+      setListSortAsc(!listSortAsc)
+    } else {
+      setListSortBy(by)
+      setListSortAsc(true)
+    }
+  }
 
   // 窗口控制
   const handleMinimize = () => appWindow.minimize()
@@ -2022,6 +2001,27 @@ function App() {
     
     return processFonts(filtered, familyMode, sortMode)
   }, [fonts, selectedPrimary, selectedSecondary, selectedSource, selectedType, favoriteFonts, fontCategories, tags, fontTags, debouncedSearch, familyMode, sortMode])
+  
+  // 列表视图排序缓存
+  const sortedListFonts = useMemo(() => {
+    if (!processedFonts || processedFonts.length === 0) return []
+    return [...processedFonts].sort((a, b) => {
+      const aFont = a.variants?.[0] || a
+      const bFont = b.variants?.[0] || b
+      let cmp = 0
+      switch (listSortBy) {
+        case 'name': cmp = (aFont.family_zh || aFont.family).localeCompare(bFont.family_zh || bFont.family, 'zh-CN'); break
+        case 'weight': cmp = (aFont.weight || 400) - (bFont.weight || 400); break
+        case 'license': cmp = getLicenseStatus(aFont).localeCompare(getLicenseStatus(bFont)); break
+        case 'script': cmp = (SCRIPT_PRIORITY.find(s => (aFont.scripts || ['Latin']).includes(s)) || 'Latin').localeCompare(SCRIPT_PRIORITY.find(s => (bFont.scripts || ['Latin']).includes(s)) || 'Latin'); break
+        case 'size': cmp = (aFont.file_size || 0) - (bFont.file_size || 0); break
+        case 'source': cmp = (aFont.is_system ? '系统' : '用户').localeCompare(bFont.is_system ? '系统' : '用户'); break
+        case 'version': cmp = (aFont.version || '').localeCompare(bFont.version || ''); break
+        case 'format': cmp = (aFont.format || '').localeCompare(bFont.format || ''); break
+      }
+      return listSortAsc ? cmp : -cmp
+    })
+  }, [processedFonts, listSortBy, listSortAsc])
 
   return (
     <div 
@@ -2200,6 +2200,10 @@ function App() {
                       窗口置顶
                       <span className="menu-check">{alwaysOnTop ? '✓' : ''}</span>
                     </div>
+                    <div className="menu-item" onClick={() => { closeAllMenus(); setViewMode(viewMode === 'card' ? 'list' : 'card') }}>
+                      列表模式
+                      <span className="menu-check">{viewMode === 'list' ? '✓' : ''}</span>
+                    </div>
                     <div className="menu-divider"></div>
                     <div className="menu-item" onClick={() => { closeAllMenus(); setShowLangDialog(true) }}>语言设置</div>
                     <div className="menu-item" onClick={() => { closeAllMenus(); setShowFavoriteDialog(true) }}>收藏管理</div>
@@ -2246,6 +2250,8 @@ function App() {
         
         {/* 内容区 */}
         <div className="main-content">
+          {/* 卡片视图 */}
+          {viewMode === 'card' && (
           <div 
             className="font-grid"
             style={{ 
@@ -2432,6 +2438,181 @@ function App() {
               })
             )}
           </div>
+          )}
+          
+          {/* 列表视图 */}
+          {viewMode === 'list' && (
+            <div className="font-list">
+              {/* 表头 */}
+              <div className="font-list-header">
+                {batchMode && batchAction && <div className="list-header-check"></div>}
+                <div 
+                  className={`list-header-name list-sortable ${listSortBy === 'name' ? 'active' : ''}`}
+                  onClick={() => sortList('name')}
+                >
+                  名称
+                  <span className="sort-arrow">{listSortBy === 'name' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div 
+                  className={`list-header-col list-col-weight list-sortable ${listSortBy === 'weight' ? 'active' : ''}`}
+                  onClick={() => sortList('weight')}
+                >
+                  字重
+                  <span className="sort-arrow">{listSortBy === 'weight' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div 
+                  className={`list-header-col list-col-license list-sortable ${listSortBy === 'license' ? 'active' : ''}`}
+                  onClick={() => sortList('license')}
+                >
+                  授权
+                  <span className="sort-arrow">{listSortBy === 'license' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div 
+                  className={`list-header-col list-col-script list-sortable ${listSortBy === 'script' ? 'active' : ''}`}
+                  onClick={() => sortList('script')}
+                >
+                  语言
+                  <span className="sort-arrow">{listSortBy === 'script' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div 
+                  className={`list-header-col list-col-source list-sortable ${listSortBy === 'source' ? 'active' : ''}`}
+                  onClick={() => sortList('source')}
+                >
+                  来源
+                  <span className="sort-arrow">{listSortBy === 'source' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div 
+                  className={`list-header-col list-col-format list-sortable ${listSortBy === 'format' ? 'active' : ''}`}
+                  onClick={() => sortList('format')}
+                >
+                  格式
+                  <span className="sort-arrow">{listSortBy === 'format' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div 
+                  className={`list-header-col list-col-version list-sortable ${listSortBy === 'version' ? 'active' : ''}`}
+                  onClick={() => sortList('version')}
+                >
+                  版本
+                  <span className="sort-arrow">{listSortBy === 'version' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div 
+                  className={`list-header-col list-col-path list-sortable ${listSortBy === 'path' ? 'active' : ''}`}
+                  onClick={() => sortList('path')}
+                >
+                  路径
+                  <span className="sort-arrow">{listSortBy === 'path' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div 
+                  className={`list-header-col list-col-size list-sortable ${listSortBy === 'size' ? 'active' : ''}`}
+                  onClick={() => sortList('size')}
+                >
+                  大小
+                  <span className="sort-arrow">{listSortBy === 'size' ? (listSortAsc ? '↑' : '↓') : ''}</span>
+                </div>
+                <div className="list-header-actions">操作</div>
+              </div>
+              {/* 内容行 */}
+              <div className="font-list-body">
+                {isLoading ? (
+                  <div className="loading-text">正在加载字体...</div>
+                ) : fonts.length === 0 ? (
+                  <div className="empty-text">暂无字体，点击"扫描"加载系统字体或"导入"添加新字体</div>
+                ) : processedFonts.length === 0 ? (
+                  selectedPrimary === '收藏' ? (
+                    <div className="empty-text">暂无收藏</div>
+                  ) : selectedPrimary === '标签' ? (
+                    <div className="empty-text">暂无标签</div>
+                  ) : debouncedSearch ? (
+                    <div className="empty-text">未找到匹配"{debouncedSearch}"的字体</div>
+                  ) : (
+                    <div className="empty-text">暂无字体</div>
+                  )
+                ) : (
+                  sortedListFonts.map((fontGroup, index) => {
+                    const familyKey = fontGroup.family || fontGroup.preferred_family || fontGroup.path || String(index)
+                    const variants = fontGroup.variants || [fontGroup]
+                    const currentWeightIndex = selectedWeightIndex[familyKey] ?? 0
+                    const currentFont = variants[currentWeightIndex] || variants[0]
+                    const displayName = currentFont.family_zh || currentFont.family
+                    const weightName = getWeightName(currentFont.weight)
+                    const fontScripts = currentFont.scripts || ['Latin']
+                    const matchedScript = SCRIPT_PRIORITY.find(s => fontScripts.includes(s)) || 'Latin'
+                    const displayScript = SCRIPT_NAMES[matchedScript] || matchedScript
+                    const source = currentFont.is_system ? '系统' : '用户'
+                    const fileSize = formatFileSize(currentFont.file_size || 0)
+                    const license = getLicenseStatus(currentFont)
+                    const version = currentFont.version || '—'
+                    const formatStr = (currentFont.format || '—').toUpperCase()
+                    
+                    return (
+                      <div 
+                        key={index} 
+                        className="font-list-row"
+                        onContextMenu={(e) => {
+                          e.preventDefault()
+                          const pos = calculateMenuPosition(e.clientX, e.clientY, 280)
+                          setContextMenu({ x: pos.x, y: pos.y, font: currentFont, familyKey })
+                        }}
+                      >
+                        {batchMode && batchAction && (
+                          <input
+                            type="checkbox"
+                            className="batch-checkbox"
+                            checked={selectedFonts.has(familyKey)}
+                            onChange={(e) => {
+                              const newSet = new Set(selectedFonts)
+                              if (e.target.checked) newSet.add(familyKey)
+                              else newSet.delete(familyKey)
+                              setSelectedFonts(newSet)
+                            }}
+                          />
+                        )}
+                        <span 
+                          className="list-font-name"
+                          style={{ fontFamily: `"${currentFont.family}"` }}
+                          onMouseEnter={(e) => handleMouseEnter(e, displayName)}
+                          onMouseLeave={handleMouseLeave}
+                          onClick={() => { setDetailFont(currentFont); setShowFontDetail(true) }}
+                        >
+                          {displayName}
+                        </span>
+                        <span className="list-col list-col-weight">{weightName}</span>
+                        <span className="list-col list-col-license" data-license={license}>{license}</span>
+                        <span className="list-col list-col-script">{displayScript}</span>
+                        <span className="list-col list-col-source">{source}</span>
+                        <span 
+                          className="list-col list-col-format"
+                          onMouseEnter={(e) => handleMouseEnter(e, formatStr)}
+                          onMouseLeave={handleMouseLeave}
+                        >{formatStr}</span>
+                        <span 
+                          className="list-col list-col-version"
+                          onMouseEnter={(e) => handleMouseEnter(e, version)}
+                          onMouseLeave={handleMouseLeave}
+                        >{version}</span>
+                        <span 
+                          className="list-col list-col-path"
+                          onMouseEnter={(e) => handleMouseEnter(e, currentFont.path || '—')}
+                          onMouseLeave={handleMouseLeave}
+                        >{currentFont.path || '—'}</span>
+                        <span className="list-col list-col-size">{fileSize}</span>
+                        <div className="list-actions">
+                          <button 
+                            className={`list-action-btn${favoriteFonts.has(familyKey) ? ' active' : ''}`}
+                            onClick={(e) => { e.stopPropagation(); toggleFavorite(familyKey) }}
+                          ><FavoriteIcon filled={favoriteFonts.has(familyKey)} /></button>
+                          <button 
+                            className={`list-action-btn${compareFonts.find(f => f.path === currentFont.path) ? ' active' : ''}`}
+                            onClick={(e) => { e.stopPropagation(); toggleCompare(currentFont) }}
+                          ><CompareIcon filled={!!compareFonts.find(f => f.path === currentFont.path)} /></button>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          )}
           
           {/* 字体对比面板 - 底部弹出 */}
           {compareFonts.length > 0 && showComparePanel && (

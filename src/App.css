@@ -10,58 +10,43 @@
    上栏：80px，下栏：95px
    ============================================ */
 
-/* OverlayScrollbars 样式 */
-@import "overlayscrollbars/overlayscrollbars.css";
-
-/* 自定义滚动条主题 - Deepin 风格：细条紧贴边框，悬停变宽 */
-.os-theme-custom.os-scrollbar,
-.os-theme-sidebar.os-scrollbar {
-  --os-size: 8px;
-  --os-padding-perpendicular: 0;
-  --os-padding-axis: 0;
-  --os-track-border-radius: 4px;
-  --os-handle-border-radius: 4px;
-  --os-handle-bg: rgba(0, 0, 0, 0.10);
-  --os-handle-bg-hover: rgba(0, 0, 0, 0.15);
-  --os-handle-bg-active: rgba(0, 0, 0, 0.20);
+/* 原生滚动条样式 - WebKit */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-/* 默认状态 */
-.os-theme-custom.os-scrollbar-vertical,
-.os-theme-sidebar.os-scrollbar-vertical {
-  width: 8px !important;
-  transition: width 0.15s ease !important;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.os-theme-custom.os-scrollbar-vertical .os-scrollbar-track,
-.os-theme-sidebar.os-scrollbar-vertical .os-scrollbar-track {
-  background: transparent !important;
-}
-
-.os-theme-custom.os-scrollbar-vertical .os-scrollbar-handle,
-.os-theme-sidebar.os-scrollbar-vertical .os-scrollbar-handle {
-  width: 8px !important;
-  background: rgba(0, 0, 0, 0.10) !important;
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.10);
   border-radius: 4px;
-  transition: width 0.15s ease, background 0.15s ease !important;
 }
 
-/* 悬停时变宽 */
-.os-theme-custom.os-scrollbar-vertical:hover,
-.os-theme-sidebar.os-scrollbar-vertical:hover {
-  width: 10px !important;
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.15);
 }
 
-.os-theme-custom.os-scrollbar-vertical:hover .os-scrollbar-handle,
-.os-theme-sidebar.os-scrollbar-vertical:hover .os-scrollbar-handle {
-  width: 10px !important;
-  background: rgba(0, 0, 0, 0.15) !important;
+::-webkit-scrollbar-thumb:active {
+  background: rgba(0, 0, 0, 0.20);
 }
 
-/* 拖拽时保持宽度 */
-.os-theme-custom.os-scrollbar-vertical:active .os-scrollbar-handle,
-.os-theme-sidebar.os-scrollbar-vertical:active .os-scrollbar-handle {
-  background: rgba(0, 0, 0, 0.20) !important;
+/* Firefox 滚动条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.10) transparent;
+}
+
+*:hover {
+  scrollbar-color: rgba(0, 0, 0, 0.15) transparent;
+}
+
+/* 滚动容器 - 预留滚动条空间，防止布局偏移 */
+.sidebar-nav,
+.main-content {
+  scrollbar-gutter: stable;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -614,7 +599,6 @@ body {
   overflow-y: auto;
   overflow-x: hidden;
   background: #fff;
-  padding: 0 15px;
   position: relative;
 }
 
@@ -623,9 +607,354 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 15px;
-  padding: 0 15px 15px 15px;
-  min-height: 100%;
+  padding: 0 10px 15px 15px;
   align-content: start;
+}
+
+/* ========== 列表视图 ========== */
+.font-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 15px 15px;
+}
+
+/* 列表表头 */
+.font-list-header {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 15px 0 15px;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 6px 6px 0 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.10);
+  flex-shrink: 0;
+}
+
+.list-header-check {
+  width: 14px;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.list-header-name {
+  width: 160px;
+  min-width: 120px;
+  max-width: 200px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 12px;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 表头和内容共用样式 */
+.list-header-col,
+.list-col {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(0, 0, 0, 0.55);
+  text-align: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 8px;
+}
+
+.list-header-col {
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.list-header-col:last-of-type {
+  border-right: none;
+}
+
+/* 统一列宽 - 固定尺寸确保对齐 */
+/* A组：始终显示 */
+.list-col-weight,
+.list-weight { 
+  width: 50px; 
+}
+
+.list-col-license,
+.list-license { 
+  width: 50px; 
+}
+.list-license[data-license="未知"] { color: rgba(0, 0, 0, 0.40); }
+
+.list-col-script,
+.list-script { 
+  width: 50px; 
+}
+
+.list-col-source,
+.list-source { 
+  width: 50px; 
+}
+
+/* B组：中等窗口隐藏 */
+.list-col-format,
+.list-format { 
+  width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-col-version,
+.list-version { 
+  width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 路径：自适应，最先隐藏 */
+.list-col-path,
+.list-path {
+  flex: 1;
+  min-width: 80px;
+  text-align: left;
+  justify-content: flex-start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* C组：最小窗口隐藏 */
+.list-col-size,
+.list-size { 
+  width: 60px; 
+  text-align: right;
+  justify-content: flex-end;
+}
+
+/* ========== 五层响应式布局 ========== */
+/* 第五层（最小）：只保留名称和操作区 */
+@media (max-width: 500px) {
+  .list-col-weight,
+  .list-header-col.list-col-weight,
+  .list-col-license,
+  .list-header-col.list-col-license,
+  .list-col-script,
+  .list-header-col.list-col-script,
+  .list-col-source,
+  .list-header-col.list-col-source,
+  .list-col-path,
+  .list-header-col.list-col-path,
+  .list-col-version,
+  .list-header-col.list-col-version,
+  .list-col-format,
+  .list-header-col.list-col-format,
+  .list-col-size,
+  .list-header-col.list-col-size {
+    display: none;
+  }
+}
+
+/* 第四层：隐藏路径、版本、格式、大小、开始隐藏A组 */
+@media (min-width: 501px) and (max-width: 600px) {
+  .list-col-path,
+  .list-header-col.list-col-path,
+  .list-col-version,
+  .list-header-col.list-col-version,
+  .list-col-format,
+  .list-header-col.list-col-format,
+  .list-col-size,
+  .list-header-col.list-col-size {
+    display: none;
+  }
+}
+
+/* 第三层：隐藏路径、版本、格式 */
+@media (min-width: 601px) and (max-width: 800px) {
+  .list-col-path,
+  .list-header-col.list-col-path,
+  .list-col-version,
+  .list-header-col.list-col-version,
+  .list-col-format,
+  .list-header-col.list-col-format {
+    display: none;
+  }
+}
+
+/* 第二层：隐藏路径 */
+@media (min-width: 801px) and (max-width: 1000px) {
+  .list-col-path,
+  .list-header-col.list-col-path {
+    display: none;
+  }
+}
+
+/* 第一层（最大）：显示全部 */
+
+.list-header-actions {
+  width: 60px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.65);
+  text-align: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.list-sortable {
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.list-sortable:hover {
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.list-sortable.active {
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.sort-arrow {
+  font-size: 10px;
+  color: rgba(0, 0, 0, 0.45);
+  margin-left: 2px;
+}
+
+/* 列表内容区 */
+.font-list-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.font-list-body.list-two-column {
+  flex-direction: row;
+  gap: 20px;
+  margin: 0 -5px;
+}
+
+.list-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 两栏模式下的表头 */
+.list-column .font-list-header {
+  border-radius: 0;
+}
+
+.font-list-row {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 15px 0 15px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.font-list-row:last-child {
+  border-bottom: none;
+}
+
+.font-list-row:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.font-list-row.dropdown-open {
+  z-index: 1000;
+}
+
+/* 列表字体名称 - 用该字体渲染 */
+.list-font-name {
+  width: 160px;
+  min-width: 120px;
+  max-width: 200px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  padding-right: 12px;
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
+  flex-shrink: 0;
+}
+
+.list-font-name:hover {
+  color: rgba(0, 0, 0, 0.70);
+}
+
+/* 列表其他列容器 */
+.list-cols-wrapper {
+  display: flex;
+  align-items: center;
+}
+
+/* 列表操作按钮 */
+.list-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+  width: 60px;
+  justify-content: center;
+  margin-left: auto;
+}
+
+.list-action-btn {
+  width: 24px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  color: rgba(0, 0, 0, 0.40);
+  padding: 0;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.list-action-btn:hover {
+  color: rgba(0, 0, 0, 0.70);
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.10);
+}
+
+.list-action-btn.active {
+  color: rgba(0, 0, 0, 0.70);
+  background: rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+/* ===== 列表级别样式 ===== */
+
+/* 1级：最小模式，只显示名称和操作 */
+.font-list.list-level-1 .list-font-name {
+  max-width: none;
+}
+
+/* 2级：增加字重、授权、语言、大小 */
+.font-list.list-level-2 .list-font-name {
+  max-width: 200px;
+}
+
+/* 3级：再增加来源、版本、格式 */
+.font-list.list-level-3 .list-font-name {
+  max-width: 180px;
 }
 
 /* 字体卡片 */
@@ -3791,21 +4120,24 @@ body {
    ============================================ */
 
 /* 深色模式 - 滚动条 */
-.app-layout.dark-mode .os-theme-custom.os-scrollbar,
-.app-layout.dark-mode .os-theme-sidebar.os-scrollbar {
-  --os-handle-bg: rgba(255, 255, 255, 0.10);
-  --os-handle-bg-hover: rgba(255, 255, 255, 0.15);
-  --os-handle-bg-active: rgba(255, 255, 255, 0.20);
+.app-layout.dark-mode ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.10);
 }
 
-.app-layout.dark-mode .os-theme-custom.os-scrollbar-vertical .os-scrollbar-handle,
-.app-layout.dark-mode .os-theme-sidebar.os-scrollbar-vertical .os-scrollbar-handle {
-  background: rgba(255, 255, 255, 0.10) !important;
+.app-layout.dark-mode ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.15);
 }
 
-.app-layout.dark-mode .os-theme-custom.os-scrollbar-vertical:hover .os-scrollbar-handle,
-.app-layout.dark-mode .os-theme-sidebar.os-scrollbar-vertical:hover .os-scrollbar-handle {
-  background: rgba(255, 255, 255, 0.15) !important;
+.app-layout.dark-mode ::-webkit-scrollbar-thumb:active {
+  background: rgba(255, 255, 255, 0.20);
+}
+
+.app-layout.dark-mode * {
+  scrollbar-color: rgba(255, 255, 255, 0.10) transparent;
+}
+
+.app-layout.dark-mode *:hover {
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
 }
 
 /* 深色模式 - 基础 */
@@ -4053,6 +4385,73 @@ body.dark-mode .window-btn:hover {
 .app-layout.dark-mode .font-card:hover {
   background: #333333;
   border-color: rgba(255, 255, 255, 0.11);
+}
+
+/* 深色模式 - 列表视图 */
+.app-layout.dark-mode .font-list-header {
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.app-layout.dark-mode .list-header-name,
+.app-layout.dark-mode .list-header-col,
+.app-layout.dark-mode .list-header-actions {
+  color: rgba(255, 255, 255, 0.50);
+}
+
+.app-layout.dark-mode .list-sortable:hover,
+.app-layout.dark-mode .list-sortable.active {
+  color: rgba(255, 255, 255, 0.80);
+}
+
+.app-layout.dark-mode .sort-arrow {
+  color: rgba(255, 255, 255, 0.40);
+}
+
+.app-layout.dark-mode .font-list-row {
+  background: rgba(255, 255, 255, 0.01);
+}
+
+.app-layout.dark-mode .font-list-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.app-layout.dark-mode .list-font-name {
+  color: #e0e0e0;
+}
+
+.app-layout.dark-mode .list-font-name:hover {
+  color: rgba(255, 255, 255, 0.80);
+}
+
+.app-layout.dark-mode .list-col {
+  color: rgba(255, 255, 255, 0.50);
+}
+
+.app-layout.dark-mode .list-license[data-license="未知"] {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.app-layout.dark-mode .list-version,
+.app-layout.dark-mode .list-format,
+.app-layout.dark-mode .list-path {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.app-layout.dark-mode .list-action-btn {
+  color: rgba(255, 255, 255, 0.40);
+}
+
+.app-layout.dark-mode .list-action-btn:hover {
+  color: rgba(255, 255, 255, 0.70);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.app-layout.dark-mode .list-action-btn.active {
+  color: rgba(255, 255, 255, 0.70);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .app-layout.dark-mode .family-name {
