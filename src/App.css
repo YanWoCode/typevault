@@ -6765,6 +6765,24 @@ body.dark-mode .window-btn:hover {
   margin: 0 8px;
 }
 
+.about-ack {
+  text-align: center;
+  padding: 12px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.about-ack-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.about-ack-content {
+  font-size: 10px;
+  color: #888;
+}
+
 .about-copyright {
   text-align: center;
   font-size: 10px;
@@ -6869,6 +6887,18 @@ body.dark-mode .window-btn:hover {
 .link-sep {
   color: rgba(0, 0, 0, 0.30);
   margin: 0 8px;
+}
+
+.app-layout.dark-mode .about-ack {
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+.app-layout.dark-mode .about-ack-title {
+  color: #aaa;
+}
+
+.app-layout.dark-mode .about-ack-content {
+  color: #888;
 }
 
 .app-layout.dark-mode .about-copyright {

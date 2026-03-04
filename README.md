@@ -64,3 +64,7 @@ sudo dpkg -i TypeVault_0.6.0_amd64.deb
 ## 🔒 隐私承诺
 
 TypeVault 是一款纯本地运行工具。我们不收集、不存储、不上传用户的任何字体文件、系统信息或个人数据。所有操作均在您的计算机本地完成。
+
+## 致谢
+
+感谢以下用户的建议与反馈：GXDEr、aofjbr、庸俗的浪漫着、mozixun、deepin-superuser

@@ -4068,7 +4068,7 @@ function App() {
             <div className="about-panel-body">
               <div className="about-info">
                 <img src={darkMode ? logoHorizontalDark : logoHorizontal} alt="TypeVault" className="about-logo" />
-                <div className="about-info-version">版本 0.6.1 (测试版)</div>
+                <div className="about-info-version">版本 0.7.0 (测试版)</div>
                 <div className="about-info-desc">自研自用、免费开源的本地字体管理工具！</div>
               </div>
               <div className="about-features">
@@ -4098,6 +4098,10 @@ function App() {
                   <strong>责任自负：</strong>操作前请自行备份，因使用导致的损失开发者不承担责任。<br/><br/>
                   <strong>特别说明：</strong>本软件完全免费，任何收费行为均为第三方冒充。
                 </div>
+              </div>
+              <div className="about-ack">
+                <div className="about-ack-title">致谢</div>
+                <div className="about-ack-content">感谢 GXDEr、aofjbr、庸俗的浪漫着、mozixun、deepin-superuser 的建议与反馈</div>
               </div>
               <div className="about-copyright">
                 Core Design & Logic by buyike (TypeVault), 2026
