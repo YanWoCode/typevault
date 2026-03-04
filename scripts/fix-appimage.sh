@@ -7,7 +7,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 BUNDLE_DIR="${PROJECT_ROOT}/src-tauri/target/release/bundle/appimage"
-APPIMAGE="${BUNDLE_DIR}/TypeVault_0.6.0_amd64.AppImage"
+APPIMAGE="${BUNDLE_DIR}/TypeVault_0.6.1_amd64.AppImage"
 
 if [ ! -f "$APPIMAGE" ]; then
     echo "错误: 找不到 AppImage 文件"

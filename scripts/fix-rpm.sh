@@ -6,9 +6,9 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 BUNDLE_DIR="${PROJECT_ROOT}/src-tauri/target/release/bundle/rpm"
-ORIG_RPM="${BUNDLE_DIR}/TypeVault-0.6.0-1.x86_64.rpm"
-BACKUP_RPM="${BUNDLE_DIR}/TypeVault-0.6.0-1.x86_64_orig.rpm"
-OUTPUT_RPM="${BUNDLE_DIR}/TypeVault-0.6.0-1.x86_64.rpm"
+ORIG_RPM="${BUNDLE_DIR}/TypeVault-0.6.1-1.x86_64.rpm"
+BACKUP_RPM="${BUNDLE_DIR}/TypeVault-0.6.1-1.x86_64_orig.rpm"
+OUTPUT_RPM="${BUNDLE_DIR}/TypeVault-0.6.1-1.x86_64.rpm"
 WORK_DIR="${BUNDLE_DIR}/fix_work"
 
 echo "=== 修复 RPM 包 ==="
@@ -66,7 +66,7 @@ mkdir -p BUILD RPMS SRPMS SOURCES SPECS
 # 创建 spec 文件
 cat > SPECS/typevault.spec << 'SPEC'
 Name: typevault
-Version: 0.6.0
+Version: 0.6.1
 Release: 1
 Summary: A local font management tool
 License: MIT
