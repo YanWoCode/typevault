@@ -1136,14 +1136,6 @@ function App() {
   }) // 第一步是否完成（如果之前已有权限则自动完成）
   const [step2Done, setStep2Done] = useState(false) // 第二步是否完成
   
-  // 安全软件检测
-  const [securityCheck, setSecurityCheck] = useState<{
-    detected: boolean;
-    software: Array<{ name: string; process: string; description: string }>;
-    recommendation: string;
-  } | null>(null)
-  const [securityCheckDone, setSecurityCheckDone] = useState(false) // 安全软件检测是否通过（无安全软件或已处理）
-  
   // 保存权限状态到localStorage
   useEffect(() => {
     if (hasPermission === true) {
@@ -1456,33 +1448,7 @@ function App() {
     }
   }
   
-  // 第一步：检测安全软件
-  const handleCheckSecurity = async () => {
-    try {
-      const secCheck = await invoke<{
-        detected: boolean;
-        software: Array<{ name: string; process: string; description: string }>;
-        recommendation: string;
-      }>('check_security_software')
-      setSecurityCheck(secCheck)
-      
-      // 如果没有检测到安全软件，标记第一步完成
-      if (!secCheck.detected) {
-        setSecurityCheckDone(true)
-      }
-    } catch (e) {
-      console.error('安全软件检测失败:', e)
-      // 检测失败也标记完成，让用户继续
-      setSecurityCheckDone(true)
-    }
-  }
-  
-  // 第一步手动完成（用户已关闭安全软件）
-  const handleSecurityDone = () => {
-    setSecurityCheckDone(true)
-  }
-  
-  // 第二步：检测管理员权限
+  // 第一步：检测管理员权限
   const handleCheckPermission = async () => {
     try {
       const hasPerm = await invoke<boolean>('check_font_permission')
@@ -3994,51 +3960,27 @@ function App() {
               <div className="help-section">
                 <div className="help-section-title">操作步骤</div>
                 <div className="help-section-desc">
-                  {/* 第一步：检测安全软件 */}
+                  {/* 第一步：关闭安全软件 */}
                   <div className="step-item">
-                    <span className={`step-num ${securityCheckDone ? 'done' : ''}`}>1</span>
+                    <span className={`step-num ${step2Done ? 'done' : ''}`}>1</span>
                     <div className="step-content">
-                      <strong>检测安全软件</strong>
+                      <strong>关闭安全软件（如有）</strong>
                       <div className="step-desc">
-                        {!securityCheck && '点击右侧按钮检测系统中是否运行安全软件（如磐石防护、360等）。'}
-                        {securityCheck?.detected && (
-                          <>
-                            <div className="security-warning">
-                              <div className="security-warning-title">⚠️ 检测到安全软件</div>
-                              <div className="security-warning-list">
-                                {securityCheck.software.map((s, i) => (
-                                  <div key={i} className="security-item">
-                                    <span className="security-name">{s.name}</span>
-                                    <span className="security-desc">{s.description}</span>
-                                  </div>
-                                ))}
-                              </div>
-                              <div className="security-recommendation">{securityCheck.recommendation}</div>
-                            </div>
-                            请关闭上述安全软件后，点击"已关闭"继续。
-                          </>
-                        )}
-                        {securityCheck && !securityCheck.detected && '✓ 未检测到安全软件，可以继续。'}
+                        磐石防护、360、火绒等安全软件可能阻止字体操作。<br/>
+                        如有此类软件，请先关闭或暂停，然后点击"已关闭"继续。<br/>
+                        如果没有安全软件，直接点击"跳过"。
                       </div>
                       <div className="step-btns">
-                        {!securityCheck && (
-                          <button className="step-btn" onClick={handleCheckSecurity}>
-                            开始检测
-                          </button>
-                        )}
-                        {securityCheck?.detected && (
-                          <>
-                            <button className="step-btn" onClick={handleCheckSecurity}>
-                              重新检测
-                            </button>
-                            <button className="step-btn" onClick={handleSecurityDone}>
-                              已关闭
-                            </button>
-                          </>
-                        )}
-                        {securityCheck && !securityCheck.detected && (
-                          <button className="step-btn done" disabled>
-                            检测通过
+                        <button 
+                          className={`step-btn ${step2Done ? 'done' : ''}`} 
+                          onClick={handleStep2Done}
+                          disabled={step2Done}
+                        >
+                          {step2Done ? '已完成' : '已关闭'}
+                        </button>
+                        {!step2Done && (
+                          <button className="step-btn" onClick={handleStep2Done}>
+                            跳过
                           </button>
                         )}
                       </div>
@@ -4051,23 +3993,23 @@ function App() {
                     <div className="step-content">
                       <strong>获取管理员权限</strong>
                       <div className="step-desc">
-                        {!securityCheckDone && '请先完成第一步安全软件检测。'}
-                        {securityCheckDone && hasPermission === null && '点击右侧按钮检测当前权限状态。'}
-                        {securityCheckDone && hasPermission === true && '✓ 权限检测通过，可以操作系统字体。'}
-                        {securityCheckDone && hasPermission === false && '当前权限不足，点击"获取权限"按钮，系统将弹出授权对话框。'}
+                        {!step2Done && '请先完成第一步。'}
+                        {step2Done && hasPermission === null && '点击右侧按钮检测当前权限状态。'}
+                        {step2Done && hasPermission === true && '✓ 权限检测通过，可以操作系统字体。'}
+                        {step2Done && hasPermission === false && '当前权限不足，点击"获取权限"按钮，系统将弹出授权对话框。'}
                       </div>
                       <div className="step-btns">
-                        {securityCheckDone && hasPermission === null && (
+                        {step2Done && hasPermission === null && (
                           <button className="step-btn" onClick={handleCheckPermission}>
                             检测权限
                           </button>
                         )}
-                        {securityCheckDone && hasPermission === true && (
+                        {step2Done && hasPermission === true && (
                           <button className="step-btn done" disabled>
                             检测通过
                           </button>
                         )}
-                        {securityCheckDone && hasPermission === false && (
+                        {step2Done && hasPermission === false && (
                           <>
                             <button className="step-btn" onClick={handleRequestPermission}>
                               获取权限
@@ -4078,25 +4020,6 @@ function App() {
                           </>
                         )}
                       </div>
-                    </div>
-                  </div>
-                  
-                  {/* 第三步：其他安全防护 */}
-                  <div className="step-item">
-                    <span className={`step-num ${step2Done ? 'done' : ''}`}>3</span>
-                    <div className="step-content">
-                      <strong>其他安全防护</strong>
-                      <div className="step-desc">
-                        如安装了其他第三方安全软件，请临时关闭或添加本应用到白名单。<br/>
-                        如果没有其他安全软件，请直接点击"完成"。
-                      </div>
-                      <button 
-                        className={`step-btn ${step2Done ? 'done' : ''}`} 
-                        onClick={handleStep2Done}
-                        disabled={step2Done || !step1Done}
-                      >
-                        {step2Done ? '已完成' : '完成'}
-                      </button>
                     </div>
                   </div>
                 </div>
