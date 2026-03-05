@@ -1,5 +1,7 @@
 # TypeVault 字匣
 
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+
 > 自研自用、免费开源的本地字体管理工具！
 
 ## 功能特点
@@ -41,9 +43,11 @@ sudo dpkg -i TypeVault_0.6.0_amd64.deb
 - Gitee: https://gitee.com/buyike/typevault
 - GitCode: https://gitcode.com/buyike/TypeVault
 
-## 开源协议
+## 📄 开源协议
 
-本项目基于 [MIT License](./LICENSE) 开源。
+Copyright © 2025-2026 buyike
+
+本项目基于 [GPL-3.0 License](./LICENSE) 开源。您可以自由使用、修改和分发，但衍生作品必须同样以 GPL-3.0 开源。
 
 ## 第三方依赖
 
