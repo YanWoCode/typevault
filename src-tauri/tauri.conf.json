@@ -32,7 +32,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["deb"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -42,6 +42,11 @@
     ],
     "shortDescription": "A local font management tool",
     "longDescription": "TypeVault is a free and open-source local font management tool for managing, previewing, and comparing fonts.",
-    "category": "Utility"
+    "category": "Utility",
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "fontconfig"]
+      }
+    }
   }
 }

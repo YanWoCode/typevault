@@ -1,6 +1,6 @@
 /**
  * Copyright (c) 2026 buyike (TypeVault)
- * Licensed under the MIT License.
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 import { useState, useEffect, useRef, useMemo } from 'react'
@@ -4099,12 +4099,9 @@ function App() {
                   <strong>特别说明：</strong>本软件完全免费，任何收费行为均为第三方冒充。
                 </div>
               </div>
-              <div className="about-ack">
-                <div className="about-ack-title">致谢</div>
-                <div className="about-ack-content">感谢 GXDEr、aofjbr、庸俗的浪漫着、mozixun、deepin-superuser 的建议与反馈</div>
-              </div>
               <div className="about-copyright">
-                Core Design & Logic by buyike (TypeVault), 2026
+                Copyright © 2026 buyike (TypeVault)<br/>
+                Licensed under GPL-3.0-or-later
               </div>
               <div className="about-links">
                 <span className="about-link" onClick={() => openUrl("https://gitee.com/buyike/typevault")}>Gitee</span>

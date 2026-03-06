@@ -71,4 +71,4 @@ TypeVault 是一款纯本地运行工具。我们不收集、不存储、不上�
 
 ## 致谢
 
-感谢以下用户的建议与反馈：GXDEr、aofjbr、庸俗的浪漫着、mozixun、deepin-superuser
+感谢以下用户的建议与反馈：GXDEr、aofjbr、庸俗的浪漫着、mozixun、deepin-superuser、chmod700

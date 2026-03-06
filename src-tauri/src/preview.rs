@@ -1,5 +1,5 @@
 // Copyright (c) 2026 buyike (TypeVault)
-// Licensed under the MIT License.
+// SPDX-License-Identifier: GPL-3.0-or-later
 //
 
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
