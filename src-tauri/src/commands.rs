@@ -4,7 +4,7 @@
 
 use crate::fontconfig::FontConfigManager;
 use crate::preview::{generate_preview, get_font_scripts, PreviewOptions, PreviewResult};
-use crate::font::{FontInfo, ScanResult, ScanStats, DuplicateFontInfo, DuplicateGroup, DuplicateReport, DuplicateType, DuplicateStats};
+use crate::font::{FontInfo, ScanResult, ScanStats, DuplicateFontInfo, DuplicateGroup, DuplicateReport, DuplicateType, DuplicateStats, FontCategory};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -423,6 +423,7 @@ pub fn scan_fonts() -> ScanResult {
     eprintln!("DEBUG: fontconfig 返回 {} 个字体", font_set.iter().count());
     
     // 收集所有字体信息
+    let mut seen_fonts = std::collections::HashSet::new(); // 用于去重 TTC 文件
     let fonts: Vec<FontInfo> = font_set
         .iter()
         .filter_map(|pattern| {
@@ -496,6 +497,13 @@ pub fn scan_fonts() -> ScanResult {
             // 读取文件大小
             let file_size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
             
+            // 调试：打印字体文件大小
+            if path_str.contains("fonts-gb") || path_str.contains("noto") || family.contains("国标") {
+                use std::io::{self, Write};
+                let _ = writeln!(io::stdout(), "[GB_FONT] path={}, file_size={}, family='{}'", path_str, file_size, family);
+                let _ = io::stdout().flush();
+            }
+            
             // 判断是否为系统字体
             let is_system = is_system_font(&path);
             
@@ -531,6 +539,23 @@ pub fn scan_fonts() -> ScanResult {
             // 调试：打印国标字体信息
             if family.starts_with("国标") {
                 eprintln!("DEBUG: 国标字体 - family: {}, core_type: {:?}, category: {:?}", family, core_type, category);
+            }
+            
+            // 检查是否为重复的 TTC 字体（同一个文件的不同字重）
+            let font_key = if path.extension().and_then(|e| e.to_str()) == Some("ttc") {
+                // 对于 TTC 文件，使用路径作为键
+                Some(path_str.to_string())
+            } else {
+                // 对于普通字体文件，使用路径+face_index作为键
+                Some(format!("{}#{}", path_str, face_index))
+            };
+            
+            // 如果是 TTC 文件且已经添加过，则跳过
+            if let Some(ref key) = font_key {
+                if path.extension().and_then(|e| e.to_str()) == Some("ttc") && seen_fonts.contains(key) {
+                    return None;
+                }
+                seen_fonts.insert(key.clone());
             }
             
             Some(FontInfo {
@@ -672,6 +697,12 @@ pub fn load_cached_fonts() -> Result<ScanResult, String> {
         .map_err(|e| format!("解析缓存文件失败: {}", e))?;
     
     Ok(result)
+}
+
+/// 检查缓存文件是否存在
+#[tauri::command]
+pub fn has_font_cache() -> bool {
+    get_cache_path().exists()
 }
 
 /// 已禁用字体信息（包含字体名称）
@@ -1391,11 +1422,11 @@ pub fn batch_disable_fonts(paths: Vec<String>) -> Result<String, String> {
     
     manager.batch_disable_fonts(&paths)
         .map_err(|e| format!("批量禁用字体失败: {}", e))?;
-    
+
     manager.refresh_cache()
         .map_err(|e| format!("刷新字体缓存失败: {}", e))?;
-    
-    Ok(format!("已禁用 {} 个字体", paths.len()))
+
+    Ok(format!("成功禁用 {} 个字体", paths.len()))
 }
 
 /// 批量启用字体（优化性能，单次读写 + 单次缓存刷新）
@@ -1414,6 +1445,74 @@ pub fn batch_enable_fonts(paths: Vec<String>) -> Result<String, String> {
         .map_err(|e| format!("刷新字体缓存失败: {}", e))?;
     
     Ok(format!("已启用 {} 个字体", paths.len()))
+}
+
+/// 一键禁用非核心字体（保留核心字体和用户字体）
+#[tauri::command]
+pub fn disable_non_core_fonts() -> Result<DisableNonCoreResult, String> {
+    // 1. 扫描所有字体
+    let result = scan_fonts();
+    let all_fonts = result.fonts;
+    
+    // 2. 获取核心字体设置
+    let settings = get_core_font_settings();
+    
+    // 3. 筛选非核心字体
+    let non_core_paths: Vec<String> = all_fonts
+        .iter()
+        .filter(|font| {
+            // 用户字体保留
+            if !font.is_system {
+                return false;
+            }
+            // 核心字体保留
+            if font.category == FontCategory::SystemCore {
+                return false;
+            }
+            // 可选核心字体根据设置判断
+            if font.category == FontCategory::SystemOptional {
+                let family_lower = font.family.to_lowercase();
+                // DejaVu 系列
+                if family_lower.contains("dejavu") && settings.include_dejavu {
+                    return false;
+                }
+                // Liberation 系列
+                if family_lower.contains("liberation") && settings.include_liberation {
+                    return false;
+                }
+            }
+            // 其他字体禁用
+            true
+        })
+        .map(|f| f.path.clone())
+        .collect();
+    
+    if non_core_paths.is_empty() {
+        return Ok(DisableNonCoreResult {
+            count: 0,
+            message: "没有需要禁用的字体".to_string(),
+        });
+    }
+    
+    // 4. 批量禁用
+    let manager = FontConfigManager::global();
+    manager.batch_disable_fonts(&non_core_paths)
+        .map_err(|e| format!("批量禁用字体失败: {}", e))?;
+    
+    manager.refresh_cache()
+        .map_err(|e| format!("刷新字体缓存失败: {}", e))?;
+    
+    Ok(DisableNonCoreResult {
+        count: non_core_paths.len(),
+        message: format!("成功禁用 {} 个非核心字体，保留核心字体和用户字体", non_core_paths.len()),
+    })
+}
+
+/// 禁用非核心字体结果
+#[derive(Debug, serde::Serialize)]
+pub struct DisableNonCoreResult {
+    pub count: usize,
+    pub message: String,
 }
 
 /// 生成字体预览图（异步，避免阻塞主线程）
@@ -2197,68 +2296,118 @@ fn execute_delete_fonts_linux(font_paths: Vec<String>) -> Result<DisableResult, 
     let manager = get_backup_manager();
     let fc_manager = FontConfigManager::global();
     
-    for path_str in font_paths {
-        let path = std::path::Path::new(&path_str);
-        if !path.exists() {
-            // 检查是否是已禁用的文件
-            let disabled_path = format!("{}.disabled", path_str);
-            if std::path::Path::new(&disabled_path).exists() {
-                // 删除已禁用的文件
-                match std::fs::remove_file(&disabled_path) {
-                    Ok(_) => {
-                        success += 1;
-                        success_paths.push(format!("{} (已禁用)", path_str));
-                    }
-                    Err(e) => {
-                        failed += 1;
-                        failed_paths.push(format!("{} ({})", path_str, e));
-                    }
-                }
-                continue;
-            }
-            
+    // 先备份所有字体
+    for path_str in &font_paths {
+        let path = std::path::Path::new(path_str);
+        let disabled_path = format!("{}.disabled", path_str);
+        
+        // 检查文件是否存在
+        if !path.exists() && !std::path::Path::new(&disabled_path).exists() {
             failed += 1;
             failed_paths.push(format!("{} (文件不存在)", path_str));
             continue;
         }
         
-        // 先备份
-        let backup_result = manager.backup_font(&path_str, None, None);
-        if let Err(e) = backup_result {
-            failed += 1;
-            failed_paths.push(format!("{} (备份失败: {})", path_str, e));
-            continue;
+        // 备份存在的文件
+        if path.exists() {
+            let backup_result = manager.backup_font(path_str, None, None);
+            if let Err(e) = backup_result {
+                failed += 1;
+                failed_paths.push(format!("{} (备份失败: {})", path_str, e));
+                continue;
+            }
+        } else if std::path::Path::new(&disabled_path).exists() {
+            let backup_result = manager.backup_font(&disabled_path, None, None);
+            if let Err(e) = backup_result {
+                failed += 1;
+                failed_paths.push(format!("{} (备份失败: {})", path_str, e));
+                continue;
+            }
         }
         
-        // 从 fontconfig 禁用列表移除（如果存在）
-        let _ = fc_manager.enable_font(&path_str);
+        // 从 fontconfig 禁用列表移除
+        let _ = fc_manager.enable_font(path_str);
+    }
+    
+    // 收集需要删除的文件路径
+    let mut files_to_delete: Vec<String> = Vec::new();
+    for path_str in &font_paths {
+        let path = std::path::Path::new(path_str);
+        let disabled_path = format!("{}.disabled", path_str);
         
-        // 删除文件
-        match std::fs::remove_file(path) {
-            Ok(_) => {
-                success += 1;
-                success_paths.push(path_str);
+        if path.exists() {
+            files_to_delete.push(path_str.clone());
+        }
+        if std::path::Path::new(&disabled_path).exists() {
+            files_to_delete.push(disabled_path);
+        }
+    }
+    
+    // 使用 pkexec 删除所有文件（统一弹出授权对话框）
+    if !files_to_delete.is_empty() {
+        let mut args = vec!["rm".to_string(), "-f".to_string()];
+        args.extend(files_to_delete.clone());
+        
+        let result = std::process::Command::new("pkexec")
+            .args(&args)
+            .output();
+        
+        match result {
+            Ok(output) => {
+                if output.status.success() {
+                    // 检查文件是否真的被删除了
+                    for path_str in &font_paths {
+                        let path = std::path::Path::new(path_str);
+                        let disabled_path = format!("{}.disabled", path_str);
+                        
+                        if !path.exists() && !std::path::Path::new(&disabled_path).exists() {
+                            success += 1;
+                            success_paths.push(path_str.clone());
+                        } else {
+                            failed += 1;
+                            failed_paths.push(format!("{} (删除失败)", path_str));
+                        }
+                    }
+                } else {
+                    let stderr = String::from_utf8_lossy(&output.stderr);
+                    let exit_code = output.status.code();
+                    
+                    // 126 = 用户取消，127 = pkexec 未找到
+                    if exit_code == Some(126) || exit_code == Some(127) || stderr.contains("Not authorized") || stderr.contains("cancelled") {
+                        for path_str in &font_paths {
+                            failed += 1;
+                            failed_paths.push(format!("{} (用户取消授权)", path_str));
+                        }
+                    } else {
+                        for path_str in &font_paths {
+                            failed += 1;
+                            failed_paths.push(format!("{} ({})", path_str, stderr.trim()));
+                        }
+                    }
+                }
             }
             Err(e) => {
-                failed += 1;
-                failed_paths.push(format!("{} ({})", path_str, e));
+                for path_str in &font_paths {
+                    failed += 1;
+                    failed_paths.push(format!("{} (pkexec 执行失败: {})", path_str, e));
+                }
             }
         }
     }
     
     // 刷新字体缓存
     let _ = fc_manager.refresh_cache();
-    
-    // 生成记录文件
+
+    // 生成记录文件（用于调试，不显示给用户）
     let log_dir = std::env::var("HOME")
         .map(|h| format!("{}/.typevault/logs", h))
         .unwrap_or_else(|_| "/tmp/typevault".to_string());
-    
+
     let _ = std::fs::create_dir_all(&log_dir);
-    
+
     let timestamp = Local::now().format("%Y%m%d_%H%M%S");
     let log_file = format!("{}/delete_log_{}.txt", log_dir, timestamp);
-    
+
     let log_content = format!(
         "字体删除记录\n================\n时间: {}\n\n成功 ({}) 个:\n{}\n\n失败 ({}) 个:\n{}\n\n注意：删除前已自动备份到 ~/.typevault/backup/",
         Local::now().format("%Y-%m-%d %H:%M:%S"),
@@ -2267,16 +2416,18 @@ fn execute_delete_fonts_linux(font_paths: Vec<String>) -> Result<DisableResult, 
         failed,
         failed_paths.join("\n")
     );
-    
+
     if let Err(e) = std::fs::write(&log_file, log_content) {
         eprintln!("写入记录文件失败: {}", e);
     }
-    
-    let message = format!(
-        "成功删除 {} 个字体，失败 {} 个。\n已备份到: ~/.typevault/backup/\n记录文件: {}",
-        success, failed, log_file
-    );
-    
+
+    // 简化返回给用户的消息
+    let message = if failed > 0 {
+        format!("成功删除 {} 个字体，失败 {} 个。已自动备份。", success, failed)
+    } else {
+        format!("成功删除 {} 个字体，已自动备份。", success)
+    };
+
     Ok(DisableResult {
         success,
         failed,

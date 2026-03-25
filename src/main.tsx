@@ -8,6 +8,13 @@ import { Component } from 'react'
 import type { ReactNode } from 'react'
 import './index.css'
 import App from './App.tsx'
+import PopupDialog from './PopupDialog.tsx'
+
+// 检测是否为弹出窗口模式
+function isPopupMode(): boolean {
+  const params = new URLSearchParams(window.location.search)
+  return params.has('dialog')
+}
 
 // Error Boundary 组件
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
@@ -73,6 +80,18 @@ if (import.meta.env.DEV && !window.__TAURI_INTERNALS__) {
           return { count: mockFonts.length, fonts: mockFonts, elapsed_ms: 123, errors: [] };
         case 'get_disabled_fonts':
           return Array.from(disabledFonts);
+        case 'get_disabled_fonts_with_info':
+          // 返回禁用字体的详细信息
+          return Array.from(disabledFonts).map(path => {
+            const font = mockFonts.find(f => f.path === path);
+            return font ? {
+              family: font.family,
+              family_zh: null,
+              style: font.style,
+              path: font.path,
+              file_name: font.path.split('/').pop() || ''
+            } : null;
+          }).filter(Boolean);
         case 'disable_font':
           disabledFonts.add(args?.path as string);
           return 'Font disabled';
@@ -98,6 +117,6 @@ if (import.meta.env.DEV && !window.__TAURI_INTERNALS__) {
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
-    <App />
+    {isPopupMode() ? <PopupDialog /> : <App />}
   </ErrorBoundary>
 )

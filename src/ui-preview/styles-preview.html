@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>样式库 - TypeVault v0.8</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font: 400 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f0f0;
+      padding: 24px;
+    }
+    
+    .page-title {
+      font: 500 20px/1.4 sans-serif;
+      color: #202124;
+      margin-bottom: 4px;
+    }
+    
+    .page-desc {
+      color: #5f6368;
+      margin-bottom: 24px;
+    }
+    
+    /* 导航标签 */
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    
+    .nav-tab {
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      border: none;
+      background: #fff;
+      color: #5f6368;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    
+    .nav-tab:hover {
+      background: #f5f5f5;
+    }
+    
+    .nav-tab.active {
+      background: #005590;
+      color: #fff;
+    }
+    
+    /* 区块显示控制 */
+    .section {
+      display: none;
+    }
+    
+    .section.active {
+      display: block;
+    }
+    
+    /* 两个模式并排 */
+    .modes-wrapper {
+      display: flex;
+      gap: 24px;
+    }
+    
+    .mode-section {
+      flex: 1;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    
+    .mode-title {
+      padding: 12px 16px;
+      font: 500 14px/1.4 sans-serif;
+      text-align: center;
+      border-bottom: 1px solid;
+    }
+    
+    /* 浅色模式 */
+    .light-mode .mode-title {
+      background: #eee;
+      color: #202124;
+      border-color: #ddd;
+    }
+    
+    /* 深色模式 */
+    .dark-mode .mode-title {
+      background: #202124;
+      color: #e8eaed;
+      border-color: #3c4043;
+    }
+    
+    /* 内容区：左深右浅 */
+    .content-table {
+      display: table;
+      width: 100%;
+    }
+    
+    .content-row {
+      display: table-row;
+    }
+    
+    /* 悬停：浅色加深，深色变亮 */
+    .light-mode .content-row:hover .col-left {
+      background: #e5e5e5;
+    }
+    
+    .light-mode .content-row:hover .col-right {
+      background: #f0f0f0;
+    }
+    
+    .dark-mode .content-row:hover .col-left {
+      background: #2a2b2e;
+    }
+    
+    .dark-mode .content-row:hover .col-right {
+      background: #333437;
+    }
+    
+    /* 左列：变量名（深底） */
+    .col-left {
+      display: table-cell;
+      width: 140px;
+      padding: 12px 16px;
+      vertical-align: middle;
+    }
+    
+    .light-mode .col-left {
+      background: #eee;
+    }
+    
+    .dark-mode .col-left {
+      background: #202124;
+    }
+    
+    .var-name {
+      font: 12px 'SF Mono', Monaco, Consolas, monospace;
+    }
+    
+    .light-mode .var-name {
+      color: #5f6368;
+    }
+    
+    .dark-mode .var-name {
+      color: #9aa0a6;
+    }
+    
+    /* 右列：内容（浅底） */
+    .col-right {
+      display: table-cell;
+      padding: 12px 16px;
+      vertical-align: middle;
+    }
+    
+    .light-mode .col-right {
+      background: #fafafa;
+      color: #202124;
+    }
+    
+    .dark-mode .col-right {
+      background: #292a2d;
+      color: #e8eaed;
+    }
+    
+    /* 分组标题 */
+    .section-title {
+      font: 500 12px/1.4 sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .light-mode .section-title {
+      background: #e0e0e0;
+      color: #202124;
+    }
+    
+    .dark-mode .section-title {
+      background: #3c4043;
+      color: #e8eaed;
+    }
+    
+    .section-title .col-left,
+    .section-title .col-right {
+      padding: 8px 16px;
+    }
+    
+    /* 色块 */
+    .color-swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .swatch-box {
+      width: 40px;
+      height: 28px;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+    
+    .dark-mode .swatch-box {
+      border-color: rgba(255,255,255,0.1);
+    }
+    
+    .swatch-value {
+      font: 12px 'SF Mono', Monaco, Consolas, monospace;
+    }
+    
+    .light-mode .swatch-value {
+      color: #5f6368;
+    }
+    
+    .dark-mode .swatch-value {
+      color: #9aa0a6;
+    }
+    
+    /* 间距演示 */
+    .spacing-demo {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    
+    .spacing-box {
+      background: #005590;
+      opacity: 0.5;
+      border-radius: 2px;
+    }
+    
+    /* ========== 弹出面板 ========== */
+    .demo-popup {
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 14px;
+    }
+    
+    .light-mode .demo-popup {
+      background: #eee;
+      border: 1px solid #dadce0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .dark-mode .demo-popup {
+      background: #202124;
+      border: 1px solid #3c4043;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    
+    .popup-item {
+      padding: 10px 16px;
+      cursor: pointer;
+    }
+    
+    .light-mode .popup-item:hover {
+      background: rgba(0,0,0,0.05);
+    }
+    
+    .dark-mode .popup-item:hover {
+      background: rgba(255,255,255,0.07);
+    }
+    
+    /* 大弹出面板演示 */
+    .demo-dialog {
+      border-radius: 12px;
+      padding: 20px 24px;
+      font-size: 14px;
+      min-width: 200px;
+    }
+    
+    .light-mode .demo-dialog {
+      background: #eee;
+      border: 1px solid #dadce0;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.16);
+    }
+    
+    .dark-mode .demo-dialog {
+      background: #202124;
+      border: 1px solid #3c4043;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    
+    .dialog-header {
+      font-weight: 500;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+    
+    .dialog-body {
+      line-height: 1.5;
+    }
+    
+    /* 文字提示 */
+    .demo-tooltip {
+      display: inline-block;
+      background: #eee;
+      color: #202124;
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      border: 1px solid #dadce0;
+    }
+    
+    .dark-mode .demo-tooltip {
+      background: #202124;
+      color: #e8eaed;
+      border-color: #3c4043;
+    }
+    
+    /* 表格演示 */
+    .demo-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    
+    .demo-table th {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid;
+      font-weight: 500;
+    }
+    
+    .demo-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid;
+    }
+    
+    .light-mode .demo-table th {
+      color: #5f6368;
+      border-color: #dadce0;
+    }
+    
+    .light-mode .demo-table td {
+      border-color: #dadce0;
+    }
+    
+    .light-mode .demo-table tr:nth-child(even) td {
+      background: rgba(0, 0, 0, 0.02);
+    }
+    
+    .dark-mode .demo-table th {
+      color: #9aa0a6;
+      border-color: #3c4043;
+    }
+    
+    .dark-mode .demo-table td {
+      border-color: #3c4043;
+    }
+    
+    .dark-mode .demo-table tr:nth-child(even) td {
+      background: rgba(255, 255, 255, 0.04);
+    }
+    
+    /* ========== 图标按钮 ========== */
+    .demo-icon-group {
+      display: inline-flex;
+      gap: 4px;
+    }
+    
+    .demo-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.15s;
+    }
+    
+    .light-mode .demo-icon-btn {
+      color: #5f6368;
+    }
+    
+    .dark-mode .demo-icon-btn {
+      color: #9aa0a6;
+    }
+    
+    .light-mode .demo-icon-btn:hover {
+      background: rgba(0,0,0,0.05);
+      color: #202124;
+    }
+    
+    .dark-mode .demo-icon-btn:hover {
+      background: rgba(255,255,255,0.07);
+      color: #e8eaed;
+    }
+    
+    .demo-icon-btn.active {
+      background: rgba(0, 85, 144, 0.12);
+      color: #005590;
+    }
+    
+    /* 操作图标 */
+    .demo-action-group {
+      display: inline-flex;
+      gap: 4px;
+    }
+    
+    .demo-action-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.15s, color 0.15s;
+    }
+    
+    .light-mode .demo-action-icon {
+      color: #5f6368;
+    }
+    
+    .dark-mode .demo-action-icon {
+      color: #9aa0a6;
+    }
+    
+    .light-mode .demo-action-icon:hover {
+      background: rgba(0,0,0,0.05);
+      color: #202124;
+    }
+    
+    .dark-mode .demo-action-icon:hover {
+      background: rgba(255,255,255,0.07);
+      color: #e8eaed;
+    }
+    
+    .demo-action-icon.active {
+      color: #005590;
+    }
+    
+    .demo-action-icon.favorite.active {
+      color: #005590;
+    }
+    
+    .demo-action-icon.favorite.active svg {
+      stroke-width: 1.5;
+    }
+    
+    .light-mode .demo-action-icon.danger:hover {
+      background: rgba(217, 48, 37, 0.08);
+    }
+    
+    .dark-mode .demo-action-icon.danger:hover {
+      background: rgba(217, 48, 37, 0.15);
+    }
+    
+    .demo-action-icon.danger:hover {
+      color: #d93025;
+    }
+    
+    .light-mode .demo-icon-btn.danger:hover {
+      background: rgba(217, 48, 37, 0.08);
+      color: #d93025;
+    }
+    
+    .dark-mode .demo-icon-btn.danger:hover {
+      background: rgba(217, 48, 37, 0.15);
+      color: #f28b82;
+    }
+    
+    /* ========== 输入框 ========== */
+    .demo-input {
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      width: 140px;
+      font-weight: 300;
+    }
+
+    .light-mode .demo-input {
+      background: #fafafa;
+      border: 1px solid #dadce0;
+      color: #202124;
+    }
+
+    .light-mode .demo-input::placeholder {
+      color: rgba(0, 0, 0, 0.50);
+    }
+
+    .dark-mode .demo-input {
+      background: #292a2d;
+      border: 1px solid #3c4043;
+      color: #e8eaed;
+    }
+
+    .dark-mode .demo-input::placeholder {
+      color: rgba(255, 255, 255, 0.50);
+    }
+
+    .demo-input:focus {
+      outline: none;
+      border-color: #005590;
+    }
+    
+    /* ========== 按钮 ========== */
+    .demo-btn {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 14px;
+      background: #005590;
+      color: #ffffff;
+      border: none;
+      cursor: pointer;
+    }
+    
+    .demo-btn-secondary {
+      background: transparent;
+      border: 1px solid;
+    }
+    
+    .light-mode .demo-btn-secondary {
+      border-color: #dadce0;
+      color: #5f6368;
+    }
+    
+    .dark-mode .demo-btn-secondary {
+      border-color: #3c4043;
+      color: #9aa0a6;
+    }
+    
+    .demo-btn-danger {
+      background: #d93025;
+    }
+    
+    /* ========== 标签 ========== */
+    .demo-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    
+    .light-mode .demo-tag {
+      background: rgba(0, 85, 144, 0.08);
+      color: #005590;
+    }
+    
+    .dark-mode .demo-tag {
+      background: rgba(0, 85, 144, 0.20);
+      color: #8ab4f8;
+    }
+    
+    /* ========== 卡片 ========== */
+    .demo-card {
+      border-radius: 8px;
+      overflow: hidden;
+      width: 200px;
+    }
+    
+    .light-mode .demo-card {
+      background: #fafafa;
+      border: 1px solid #eee;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    
+    .dark-mode .demo-card {
+      background: #292a2d;
+      border: 1px solid #3c4043;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    
+    .light-mode .demo-card:hover {
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .dark-mode .demo-card:hover {
+      background: #333437;
+    }
+    
+    .card-header {
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    
+    .card-name {
+      font-size: 12px;
+      font-weight: 500;
+    }
+    
+    .card-actions {
+      display: flex;
+      gap: 4px;
+    }
+    
+    .card-preview {
+      padding: 20px 16px;
+      font-size: 24px;
+      text-align: center;
+      border-top: 1px solid;
+    }
+    
+    .light-mode .card-preview { border-color: #eee; }
+    .dark-mode .card-preview { border-color: #202124; }
+    
+    /* ========== 列表项 ========== */
+    .demo-list-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 12px;
+      gap: 12px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+    }
+    
+    .light-mode .demo-list-item {
+      background: #fafafa;
+    }
+    
+    .dark-mode .demo-list-item {
+      background: #292a2d;
+    }
+    
+    .light-mode .demo-list-item:hover {
+      background: #f0f0f0;
+    }
+    
+    .dark-mode .demo-list-item:hover {
+      background: #333437;
+    }
+    
+    .list-item-preview {
+      font-size: 16px;
+      min-width: 80px;
+    }
+    
+    .list-item-name {
+      flex: 1;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    
+    .list-item-meta {
+      font-size: 12px;
+    }
+    
+    .light-mode .list-item-meta { color: #5f6368; }
+    .dark-mode .list-item-meta { color: #9aa0a6; }
+    
+    /* ========== 侧边栏导航 ========== */
+    .demo-sidebar-nav {
+      width: 50px;
+      border-radius: 8px;
+      overflow: hidden;
+      padding: 8px 0;
+    }
+    
+    .light-mode .demo-sidebar-nav {
+      background: #eee;
+    }
+    
+    .dark-mode .demo-sidebar-nav {
+      background: #202124;
+    }
+    
+    .nav-item-demo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 40px;
+      cursor: pointer;
+      position: relative;
+      margin: 4px 0;
+      transition: background 0.15s;
+    }
+    
+    .light-mode .nav-item-demo:hover {
+      background: rgba(0,0,0,0.05);
+    }
+    
+    .dark-mode .nav-item-demo:hover {
+      background: rgba(255,255,255,0.07);
+    }
+    
+    /* 悬浮左侧小色块 */
+    .nav-item-demo:hover::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 16px;
+      background: #005590;
+      border-radius: 0 2px 2px 0;
+    }
+    
+    .nav-item-demo.active {
+      background: #005590;
+      color: #fff;
+    }
+    
+    /* 选中左侧白色小色块 */
+    .nav-item-demo.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 20px;
+      background: #fff;
+      border-radius: 0 2px 2px 0;
+    }
+    
+    .light-mode .nav-item-demo {
+      color: #5f6368;
+    }
+    
+    .dark-mode .nav-item-demo {
+      color: #9aa0a6;
+    }
+    
+    .nav-item-demo svg {
+      width: 18px;
+      height: 18px;
+    }
+    
+    /* 导航分组 */
+    .nav-group-demo {
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .nav-group-demo + .nav-group-demo {
+      position: relative;
+      margin-top: 8px;
+      padding-top: 8px;
+    }
+    
+    .nav-group-demo + .nav-group-demo::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 12px;
+      right: 12px;
+      height: 1px;
+      background: rgba(0,0,0,0.1);
+    }
+    
+    .dark-mode .nav-group-demo + .nav-group-demo::before {
+      background: rgba(255,255,255,0.1);
+    }
+    
+    /* ========== 分隔线 ========== */
+    .demo-divider {
+      height: 1px;
+      width: 100%;
+    }
+    
+    .light-mode .demo-divider { background: #dadce0; }
+    .dark-mode .demo-divider { background: #3c4043; }
+    
+    /* ========== 进度/加载 ========== */
+    .demo-spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid;
+      border-radius: 50%;
+      border-top-color: transparent;
+      animation: spin 0.8s linear infinite;
+    }
+    
+    .light-mode .demo-spinner { border-color: #005590; border-top-color: transparent; }
+    .dark-mode .demo-spinner { border-color: #8ab4f8; border-top-color: transparent; }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .demo-progress {
+      width: 120px;
+      height: 4px;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    
+    .light-mode .demo-progress { background: #dadce0; }
+    .dark-mode .demo-progress { background: #3c4043; }
+    
+    .progress-bar {
+      height: 100%;
+      border-radius: 2px;
+      background: #005590;
+      width: 60%;
+    }
+
+    /* ========== 折叠区块 ========== */
+    .demo-collapsible {
+      border-radius: 6px;
+      overflow: hidden;
+      font-size: 12px;
+    }
+
+    .light-mode .demo-collapsible {
+      border: 1px solid #dadce0;
+      background: #fafafa;
+    }
+
+    .dark-mode .demo-collapsible {
+      border: 1px solid #3c4043;
+      background: #292a2d;
+    }
+
+    .demo-collapsible-header {
+      display: flex;
+      align-items: center;
+      padding: 10px 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .light-mode .demo-collapsible-header {
+      background: #eee;
+    }
+
+    .dark-mode .demo-collapsible-header {
+      background: #202124;
+    }
+
+    .light-mode .demo-collapsible-header:hover {
+      background: #e5e5e5;
+    }
+
+    .dark-mode .demo-collapsible-header:hover {
+      background: #2a2b2e;
+    }
+
+    .demo-collapsible-title {
+      font-weight: 500;
+    }
+
+    .demo-collapsible-count {
+      font-size: 12px;
+      margin-left: 8px;
+    }
+
+    .light-mode .demo-collapsible-count { color: #9aa0a6; }
+    .dark-mode .demo-collapsible-count { color: #5f6368; }
+
+    .demo-chevron {
+      margin-left: auto;
+      transition: transform 0.15s ease;
+    }
+
+    .light-mode .demo-chevron { color: #5f6368; }
+    .dark-mode .demo-chevron { color: #9aa0a6; }
+
+    .demo-chevron.collapsed {
+      transform: rotate(-90deg);
+    }
+
+    .demo-collapsible-explanation {
+      font-size: 12px;
+      padding: 8px 12px;
+      line-height: 1.5;
+    }
+
+    .light-mode .demo-collapsible-explanation {
+      color: #5f6368;
+      border-bottom: 1px solid #eee;
+    }
+
+    .dark-mode .demo-collapsible-explanation {
+      color: #9aa0a6;
+      border-bottom: 1px solid #3c4043;
+    }
+
+    .demo-collapsible-content {
+      padding: 12px;
+    }
+
+    /* ========== 字号下拉面板 ========== */
+    .demo-size-dropdown {
+      border-radius: 8px;
+      overflow: hidden;
+      min-width: 60px;
+      font-size: 12px;
+    }
+
+    .light-mode .demo-size-dropdown {
+      background: #eee;
+      border: 1px solid #dadce0;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+
+    .dark-mode .demo-size-dropdown {
+      background: #202124;
+      border: 1px solid #3c4043;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.40);
+    }
+
+    .demo-size-option {
+      padding: 10px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .light-mode .demo-size-option:hover {
+      background: rgba(0,0,0,0.05);
+      color: rgba(0,0,0,0.85);
+      font-weight: 500;
+    }
+
+    .dark-mode .demo-size-option:hover {
+      background: rgba(255,255,255,0.07);
+      color: #e8eaed;
+      font-weight: 500;
+    }
+
+    .light-mode .demo-size-option.active {
+      background: #005590;
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .dark-mode .demo-size-option.active {
+      background: #005590;
+      color: #fff;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <h1 class="page-title">样式库 - TypeVault v0.8</h1>
+  <p class="page-desc">主色 #005590 | 底色两种：侧边栏深、主区域浅 | 浅色加深、深色变亮</p>
+  
+  <!-- 导航标签 -->
+  <div class="nav-tabs">
+              <button class="nav-tab active" onclick="showSection('colors')">色彩</button>
+              <button class="nav-tab" onclick="showSection('inputs')">输入框</button>
+              <button class="nav-tab" onclick="showSection('buttons')">按钮</button>
+              <button class="nav-tab" onclick="showSection('tags')">标签</button>
+              <button class="nav-tab" onclick="showSection('popups')">弹出面板</button>
+              <button class="nav-tab" onclick="showSection('tables')">表格</button>
+              <button class="nav-tab" onclick="showSection('cards')">卡片</button>
+              <button class="nav-tab" onclick="showSection('icons')">图标</button>
+              <button class="nav-tab" onclick="showSection('nav')">导航</button>
+              <button class="nav-tab" onclick="showSection('collapse')">折叠</button>
+              <button class="nav-tab" onclick="showSection('utils')">工具类</button>  </div>
+  
+  <script>
+    function showSection(id) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      event.target.classList.add('active');
+    }
+  </script>
+  
+  <!-- ========== 色彩 ========== -->
+  <div id="colors" class="section active">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式 Light</div>
+        <div class="content-table">
+          <div class="content-row section-title"><div class="col-left">背景</div><div class="col-right">Background</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--bg-sidebar</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #eee;"></span><span class="swatch-value">#eee</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--bg-primary</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #fafafa;"></span><span class="swatch-value">#fafafa</span></span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">文字</div><div class="col-right">Text</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-heading</span></div><div class="col-right" style="font-size: 18px; font-weight: 500;">大标题 <span style="font-size: 12px; color: #9aa0a6; margin-left: 8px;">18px / 中等</span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-body</span></div><div class="col-right">正文 <span style="font-size: 12px; color: #9aa0a6; margin-left: 8px;">14px / 标准</span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-caption</span></div><div class="col-right" style="color: #5f6368; font-size: 12px;">辅助文字 <span style="font-size: 12px; color: #9aa0a6; margin-left: 8px;">12px / 标准</span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-hint</span></div><div class="col-right" style="color: #9aa0a6;">提示文字 <span style="font-size: 12px; color: #9aa0a6; margin-left: 8px;">14px / 标准</span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">边框</div><div class="col-right">Border</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--border</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #fff; border-color: #dadce0;"></span><span class="swatch-value">#dadce0</span></span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">主色</div><div class="col-right">Primary</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--primary</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #005590;"></span><span class="swatch-value">#005590</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-on-primary</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #005590; color: #fff;">文字</span><span class="swatch-value">#ffffff</span></span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">功能色</div><div class="col-right">Status</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--success</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #1e8e3e;"></span><span class="swatch-value">#1e8e3e</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--warning</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #e37400;"></span><span class="swatch-value">#e37400</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--danger</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #d93025;"></span><span class="swatch-value">#d93025</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--favorite</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #f9ab00;"></span><span class="swatch-value">#f9ab00</span></span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">交互</div><div class="col-right">Interaction</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--hover</span></div><div class="col-right">悬停 -8 <span style="font-size: 12px; color: #9aa0a6; margin-left: 8px;">浅色加深</span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--active</span></div><div class="col-right">激活 -12 <span style="font-size: 12px; color: #9aa0a6; margin-left: 8px;">浅色加深</span></div></div>
+        </div>
+      </div>
+      
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式 Dark</div>
+        <div class="content-table">
+          <div class="content-row section-title"><div class="col-left">背景</div><div class="col-right">Background</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--bg-sidebar</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #202124;"></span><span class="swatch-value">#202124</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--bg-primary</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #292a2d;"></span><span class="swatch-value">#292a2d</span></span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">文字</div><div class="col-right">Text</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-heading</span></div><div class="col-right" style="font-size: 18px; font-weight: 500;">大标题 <span style="font-size: 12px; color: #5f6368; margin-left: 8px;">18px / 中等</span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-body</span></div><div class="col-right">正文 <span style="font-size: 12px; color: #5f6368; margin-left: 8px;">14px / 标准</span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-caption</span></div><div class="col-right" style="color: #9aa0a6; font-size: 12px;">辅助文字 <span style="font-size: 12px; color: #5f6368; margin-left: 8px;">12px / 标准</span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-hint</span></div><div class="col-right" style="color: #5f6368;">提示文字 <span style="font-size: 12px; color: #5f6368; margin-left: 8px;">14px / 标准</span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">边框</div><div class="col-right">Border</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--border</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #292a2d; border-color: #3c4043;"></span><span class="swatch-value">#3c4043</span></span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">主色</div><div class="col-right">Primary</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--primary</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #005590;"></span><span class="swatch-value">#005590</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--text-on-primary</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #005590; color: #fff;">文字</span><span class="swatch-value">#ffffff</span></span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">功能色</div><div class="col-right">Status</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--success</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #1e8e3e;"></span><span class="swatch-value">#1e8e3e</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--warning</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #e37400;"></span><span class="swatch-value">#e37400</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--danger</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #d93025;"></span><span class="swatch-value">#d93025</span></span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--favorite</span></div><div class="col-right"><span class="color-swatch"><span class="swatch-box" style="background: #f9ab00;"></span><span class="swatch-value">#f9ab00</span></span></div></div>
+          
+          <div class="content-row section-title"><div class="col-left">交互</div><div class="col-right">Interaction</div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--hover</span></div><div class="col-right">悬停 +8 <span style="font-size: 12px; color: #5f6368; margin-left: 8px;">深色变亮</span></div></div>
+          <div class="content-row"><div class="col-left"><span class="var-name">--active</span></div><div class="col-right">激活 +12 <span style="font-size: 12px; color: #5f6368; margin-left: 8px;">深色变亮</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ========== 输入框 ========== -->
+  <div id="inputs" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">默认</div><div class="col-right"><input class="demo-input" placeholder="请输入..."></div></div>
+          <div class="content-row"><div class="col-left">有内容</div><div class="col-right"><input class="demo-input" value="搜索字体"></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">默认</div><div class="col-right"><input class="demo-input" placeholder="请输入..."></div></div>
+          <div class="content-row"><div class="col-left">有内容</div><div class="col-right"><input class="demo-input" value="搜索字体"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ========== 按钮 ========== -->
+  <div id="buttons" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">主按钮</div><div class="col-right"><button class="demo-btn">确认</button></div></div>
+          <div class="content-row"><div class="col-left">次按钮</div><div class="col-right"><button class="demo-btn demo-btn-secondary">取消</button></div></div>
+          <div class="content-row"><div class="col-left">危险按钮</div><div class="col-right"><button class="demo-btn demo-btn-danger">删除</button></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">主按钮</div><div class="col-right"><button class="demo-btn">确认</button></div></div>
+          <div class="content-row"><div class="col-left">次按钮</div><div class="col-right"><button class="demo-btn demo-btn-secondary">取消</button></div></div>
+          <div class="content-row"><div class="col-left">危险按钮</div><div class="col-right"><button class="demo-btn demo-btn-danger">删除</button></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ========== 标签 ========== -->
+  <div id="tags" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">默认</div><div class="col-right"><span class="demo-tag">中文</span> <span class="demo-tag">英文</span></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">默认</div><div class="col-right"><span class="demo-tag">中文</span> <span class="demo-tag">英文</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ========== 弹出面板 ========== -->
+  <div id="popups" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">小面板</div><div class="col-right"><div class="demo-popup" style="min-width: 80px;"><div class="popup-item">菜单项 1</div><div class="popup-item">菜单项 2</div></div><span style="font-size:10px;color: #9aa0a6;margin-left: 8px;">min-width: 80px</span></div></div>
+          <div class="content-row"><div class="col-left">大面板</div><div class="col-right"><div class="demo-dialog" style="min-width: 450px;"><div class="dialog-header">对话框标题</div><div class="dialog-body">这是大面板的内容</div></div><span style="font-size: 10px;color: #9aa0a6;margin-left: 8px;">min-width: 450px</span></div></div>
+          <div class="content-row"><div class="col-left">字号面板</div><div class="col-right"><div class="demo-size-dropdown"><div class="demo-size-option">12</div><div class="demo-size-option active">36</div><div class="demo-size-option">72</div><div class="demo-size-option">120</div></div><span style="font-size:10px;color:#9aa0a6;margin-left:8px;">使用统一样式变量</span></div></div>
+          <div class="content-row"><div class="col-left">提示</div><div class="col-right"><span class="demo-tooltip">这是提示文字</span></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">小面板</div><div class="col-right"><div class="demo-popup" style="min-width: 80px;"><div class="popup-item">菜单项 1</div><div class="popup-item">菜单项 2</div></div><span style="font-size:10px;color: #9aa0a6;margin-left: 8px;">min-width: 80px</span></div></div>
+          <div class="content-row"><div class="col-left">大面板</div><div class="col-right"><div class="demo-dialog" style="min-width: 450px;"><div class="dialog-header">对话框标题</div><div class="dialog-body">这是大面板的内容</div></div><span style="font-size: 10px;color: #9aa0a6;margin-left: 8px;">min-width: 450px</span></div></div>
+          <div class="content-row"><div class="col-left">字号面板</div><div class="col-right"><div class="demo-size-dropdown"><div class="demo-size-option">12</div><div class="demo-size-option active">36</div><div class="demo-size-option">72</div><div class="demo-size-option">120</div></div><span style="font-size:10px;color:#9aa0a6;margin-left:8px;">使用统一样式变量</span></div></div>
+          <div class="content-row"><div class="col-left">提示</div><div class="col-right"><span class="demo-tooltip">这是提示文字</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ========== 表格 ========== -->
+  <div id="tables" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">表格</div><div class="col-right"><table class="demo-table"><tr><th>名称</th><th>类型</th></tr><tr><td>字体A</td><td>中文</td></tr><tr><td>字体B</td><td>英文</td></tr></table></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">表格</div><div class="col-right"><table class="demo-table"><tr><th>名称</th><th>类型</th></tr><tr><td>字体A</td><td>中文</td></tr><tr><td>字体B</td><td>英文</td></tr></table></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ========== 卡片 ========== -->
+  <div id="cards" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">卡片</div><div class="col-right"><div class="demo-card"><div class="card-header"><span class="card-name">字体名称</span><div class="card-actions"><button class="demo-action-icon favorite active"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 12l-5-4c-1-0.9-1-2.3 0-3.2 0.8-0.7 2-0.7 2.8 0l2.2 1.8 2.2-1.8c0.8-0.7 2-0.7 2.8 0 1 0.9 1 2.3 0 3.2L7 12z" stroke="currentColor" strokeWidth="1" fill="currentColor"/></svg></button><button class="demo-action-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 2v10M7 4v8M11 2v10" stroke="currentColor" strokeWidth="1" strokeLinecap="round"/></svg></button></div></div><div class="card-preview">永字体预览</div></div></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">卡片</div><div class="col-right"><div class="demo-card"><div class="card-header"><span class="card-name">字体名称</span><div class="card-actions"><button class="demo-action-icon favorite active"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 12l-5-4c-1-0.9-1-2.3 0-3.2 0.8-0.7 2-0.7 2.8 0l2.2 1.8 2.2-1.8c0.8-0.7 2-0.7 2.8 0 1 0.9 1 2.3 0 3.2L7 12z" stroke="currentColor" strokeWidth="1" fill="currentColor"/></svg></button><button class="demo-action-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 2v10M7 4v8M11 2v10" stroke="currentColor" strokeWidth="1" strokeLinecap="round"/></svg></button></div></div><div class="card-preview">永字体预览</div></div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ========== 图标 ========== -->
+  <div id="icons" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">右上角控制</div><div class="col-right"><div class="demo-icon-group"><button class="demo-icon-btn"><svg width="14" height="10" viewBox="0 0 15 10" fill="none"><path d="M0.5 1h14" stroke="currentColor" strokeWidth="1"/><path d="M7.5 1v6" stroke="currentColor" strokeWidth="1" stroke-linecap="round"/></svg></button><button class="demo-icon-btn"><svg width="14" height="10" viewBox="0 0 15 10" fill="none"><path d="M0.5 5h14" stroke="currentColor" strokeWidth="1"/></svg></button><button class="demo-icon-btn"><svg width="14" height="10" viewBox="0 0 15 10" fill="none"><rect x="2" y="1.5" width="11" height="7" stroke="currentColor" strokeWidth="1" fill="none"/></svg></button><button class="demo-icon-btn danger"><svg width="14" height="10" viewBox="0 0 15 10" fill="none"><path d="M2 0.5l11 9M13 0.5l-11 9" stroke="currentColor" strokeWidth="1"/></svg></button></div><span style="font-size:10px;color:#9aa0a6;margin-left:8px;">32×32px</span></div></div>
+          <div class="content-row"><div class="col-left">左下角功能</div><div class="col-right"><div class="demo-icon-group"><button class="demo-icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button><button class="demo-icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="6" r="3"/><circle cx="7" cy="16" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><button class="demo-icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button></div><span style="font-size:10px;color:#9aa0a6;margin-left:8px;">32×32px</span></div></div>
+          <div class="content-row"><div class="col-left">卡片操作</div><div class="col-right"><div class="demo-action-group"><button class="demo-action-icon favorite active"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" stroke="currentColor" strokeWidth="1"><path d="M7 12.5l-1.1-1C2.4 8.4 1 7.1 1 5.3 1 3.8 2.3 2.5 4 2.5c.9 0 1.8.4 2.4 1.1L7 4.2l.6-.6c.6-.7 1.5-1.1 2.4-1.1 1.7 0 3 1.3 3 2.8 0 1.8-1.4 3.1-4.9 6.2L7 12.5z"/></svg></button><button class="demo-action-icon active"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" stroke="currentColor" strokeWidth="1"><path d="M2 1.5h5l5 5-5 5H2V1.5z"/><circle cx="5" cy="4.5" r="1" fill="#fff"/></svg></button><button class="demo-action-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1"><path d="M2 1.5h5l5 5-5 5H2V1.5z"/><circle cx="5" cy="4.5" r="1" fill="currentColor"/></svg></button><button class="demo-action-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="M3 2v10M7 4v8M11 2v10"/></svg></button></div><span style="font-size:10px;color:#9aa0a6;margin-left:8px;">28×28px</span></div></div>
+          <div class="content-row"><div class="col-left">加载</div><div class="col-right"><div class="demo-spinner"></div></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">右上角控制</div><div class="col-right"><div class="demo-icon-group"><button class="demo-icon-btn"><svg width="14" height="10" viewBox="0 0 15 10" fill="none"><path d="M0.5 1h14" stroke="currentColor" strokeWidth="1"/><path d="M7.5 1v6" stroke="currentColor" strokeWidth="1" stroke-linecap="round"/></svg></button><button class="demo-icon-btn"><svg width="14" height="10" viewBox="0 0 15 10" fill="none"><path d="M0.5 5h14" stroke="currentColor" strokeWidth="1"/></svg></button><button class="demo-icon-btn"><svg width="14" height="10" viewBox="0 0 15 10" fill="none"><rect x="2" y="1.5" width="11" height="7" stroke="currentColor" strokeWidth="1" fill="none"/></svg></button><button class="demo-icon-btn danger"><svg width="14" height="10" viewBox="0 0 15 10" fill="none"><path d="M2 0.5l11 9M13 0.5l-11 9" stroke="currentColor" strokeWidth="1"/></svg></button></div><span style="font-size:10px;color:#9aa0a6;margin-left:8px;">32×32px</span></div></div>
+          <div class="content-row"><div class="col-left">左下角功能</div><div class="col-right"><div class="demo-icon-group"><button class="demo-icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button><button class="demo-icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="6" r="3"/><circle cx="7" cy="16" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><button class="demo-icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button></div><span style="font-size:10px;color:#9aa0a6;margin-left:8px;">32×32px</span></div></div>
+          <div class="content-row"><div class="col-left">卡片操作</div><div class="col-right"><div class="demo-action-group"><button class="demo-action-icon favorite active"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" stroke="currentColor" strokeWidth="1"><path d="M7 12.5l-1.1-1C2.4 8.4 1 7.1 1 5.3 1 3.8 2.3 2.5 4 2.5c.9 0 1.8.4 2.4 1.1L7 4.2l.6-.6c.6-.7 1.5-1.1 2.4-1.1 1.7 0 3 1.3 3 2.8 0 1.8-1.4 3.1-4.9 6.2L7 12.5z"/></svg></button><button class="demo-action-icon active"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" stroke="currentColor" strokeWidth="1"><path d="M2 1.5h5l5 5-5 5H2V1.5z"/><circle cx="5" cy="4.5" r="1" fill="#fff"/></svg></button><button class="demo-action-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1"><path d="M2 1.5h5l5 5-5 5H2V1.5z"/><circle cx="5" cy="4.5" r="1" fill="currentColor"/></svg></button><button class="demo-action-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><path d="M3 2v10M7 4v8M11 2v10"/></svg></button></div><span style="font-size:10px;color:#9aa0a6;margin-left:8px;">28×28px</span></div></div>
+          <div class="content-row"><div class="col-left">加载</div><div class="col-right"><div class="demo-spinner"></div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ========== 导航 ========== -->
+  <div id="nav" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">侧边栏</div><div class="col-right"><div class="demo-sidebar-nav"><div class="nav-group-demo"><div class="nav-item-demo active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div></div><div class="nav-group-demo"><div class="nav-item-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><div class="nav-item-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></div></div><div class="nav-group-demo"><div class="nav-item-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></div><div class="nav-item-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><circle cx="7" cy="7" r="1.5"/></svg></div></div></div></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">侧边栏</div><div class="col-right"><div class="demo-sidebar-nav"><div class="nav-group-demo"><div class="nav-item-demo active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div></div><div class="nav-group-demo"><div class="nav-item-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><div class="nav-item-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></div></div><div class="nav-group-demo"><div class="nav-item-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></div><div class="nav-item-demo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><circle cx="7" cy="7" r="1.5"/></svg></div></div></div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 折叠 ========== -->
+  <div id="collapse" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">展开状态</div><div class="col-right">
+            <div class="demo-collapsible" style="min-width: 280px;">
+              <div class="demo-collapsible-header" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'; this.querySelector('.demo-chevron').classList.toggle('collapsed')">
+                <span class="demo-collapsible-title">格式重复</span>
+                <span class="demo-collapsible-count">35组</span>
+                <svg class="demo-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5l4 4 4-4"/></svg>
+              </div>
+              <div class="demo-collapsible-explanation">同一字体以不同格式存在。</div>
+              <div class="demo-collapsible-content">
+                <table class="demo-table"><tr><th>字体</th><th>格式</th></tr><tr><td>Noto Sans</td><td>TTF, OTF</td></tr><tr><td>思源宋体</td><td>TTF, OTF</td></tr></table>
+              </div>
+            </div>
+          </div></div>
+          <div class="content-row"><div class="col-left">折叠状态</div><div class="col-right">
+            <div class="demo-collapsible" style="min-width: 280px;">
+              <div class="demo-collapsible-header" onclick="this.nextElementSibling.nextElementSibling.style.display = this.nextElementSibling.nextElementSibling.style.display === 'none' ? 'block' : 'none'; this.querySelector('.demo-chevron').classList.toggle('collapsed')">
+                <span class="demo-collapsible-title">版本重复</span>
+                <span class="demo-collapsible-count">12组</span>
+                <svg class="demo-chevron collapsed" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5l4 4 4-4"/></svg>
+              </div>
+              <div class="demo-collapsible-explanation">同一字体存在多个版本。</div>
+              <div class="demo-collapsible-content" style="display: none;">
+                <table class="demo-table"><tr><th>字体</th><th>版本</th></tr></table>
+              </div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">展开状态</div><div class="col-right">
+            <div class="demo-collapsible" style="min-width: 280px;">
+              <div class="demo-collapsible-header" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'; this.querySelector('.demo-chevron').classList.toggle('collapsed')">
+                <span class="demo-collapsible-title">格式重复</span>
+                <span class="demo-collapsible-count">35组</span>
+                <svg class="demo-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5l4 4 4-4"/></svg>
+              </div>
+              <div class="demo-collapsible-explanation">同一字体以不同格式存在。</div>
+              <div class="demo-collapsible-content">
+                <table class="demo-table"><tr><th>字体</th><th>格式</th></tr><tr><td>Noto Sans</td><td>TTF, OTF</td></tr><tr><td>思源宋体</td><td>TTF, OTF</td></tr></table>
+              </div>
+            </div>
+          </div></div>
+          <div class="content-row"><div class="col-left">折叠状态</div><div class="col-right">
+            <div class="demo-collapsible" style="min-width: 280px;">
+              <div class="demo-collapsible-header" onclick="this.nextElementSibling.nextElementSibling.style.display = this.nextElementSibling.nextElementSibling.style.display === 'none' ? 'block' : 'none'; this.querySelector('.demo-chevron').classList.toggle('collapsed')">
+                <span class="demo-collapsible-title">版本重复</span>
+                <span class="demo-collapsible-count">12组</span>
+                <svg class="demo-chevron collapsed" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5l4 4 4-4"/></svg>
+              </div>
+              <div class="demo-collapsible-explanation">同一字体存在多个版本。</div>
+              <div class="demo-collapsible-content" style="display: none;">
+                <table class="demo-table"><tr><th>字体</th><th>版本</th></tr></table>
+              </div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 工具类 ========== -->
+  <div id="utils" class="section">
+    <div class="modes-wrapper">
+      <div class="mode-section light-mode">
+        <div class="mode-title">浅色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">文本对齐</div><div class="col-right"><code>.text-right</code> <code>.text-center</code></div></div>
+          <div class="content-row"><div class="col-left">表格列宽</div><div class="col-right"><code>.th-weight</code> <code>.th-source</code> <code>.th-size</code> <code>.th-action</code> <code>.th-category</code> <code>.th-font</code></div></div>
+          <div class="content-row"><div class="col-left">上边距</div><div class="col-right"><code>.mt-4</code> <code>.mt-8</code> <code>.mt-12</code> <code>.mt-16</code></div></div>
+          <div class="content-row"><div class="col-left">下边距</div><div class="col-right"><code>.mb-0</code> <code>.mb-4</code> <code>.mb-8</code> <code>.mb-12</code></div></div>
+          <div class="content-row"><div class="col-left">右边距</div><div class="col-right"><code>.mr-8</code></div></div>
+          <div class="content-row"><div class="col-left">布局</div><div class="col-right"><code>.flex-end</code> <code>.flex-row</code> <code>.grid-4</code></div></div>
+          <div class="content-row"><div class="col-left">空状态</div><div class="col-right"><code>.empty-state</code> <code>.empty-state-sm</code></div></div>
+          <div class="content-row"><div class="col-left">字体</div><div class="col-right"><code>.font-medium</code> <code>.text-xs</code> <code>.text-sm</code> <code>.text-desc</code></div></div>
+          <div class="content-row"><div class="col-left">其他</div><div class="col-right"><code>.whitespace-pre</code> <code>.settings-dialog</code></div></div>
+        </div>
+      </div>
+      <div class="mode-section dark-mode">
+        <div class="mode-title">深色模式</div>
+        <div class="content-table">
+          <div class="content-row"><div class="col-left">示例</div><div class="col-right"><span class="demo-tag font-medium">font-medium 加粗</span> <span class="demo-tag text-xs">text-xs 小字</span></div></div>
+          <div class="content-row"><div class="col-left">边距示例</div><div class="col-right"><div style="display:flex;gap:12px;"><span class="demo-tag" style="margin-top:4px;">mt-4</span><span class="demo-tag" style="margin-top:8px;">mt-8</span><span class="demo-tag" style="margin-top:12px;">mt-12</span></div></div></div>
+          <div class="content-row"><div class="col-left">flex-end</div><div class="col-right"><div style="display:flex;justify-content:flex-end;gap:8px;"><span class="demo-tag">标签1</span><span class="demo-tag">标签2</span></div></div></div>
+          <div class="content-row"><div class="col-left">grid-4</div><div class="col-right"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;"><span class="demo-tag">1</span><span class="demo-tag">2</span><span class="demo-tag">3</span><span class="demo-tag">4</span></div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

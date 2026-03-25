@@ -1,6 +1,6 @@
 [package]
 name = "typevault"
-version = "0.7.0"
+version = "0.8.0"
 description = "自研自用、免费开源的本地字体管理工具！"
 authors = ["buyike"]
 license = "GPL-3.0"
@@ -76,3 +76,6 @@ regex = "1.10"
 
 # 目录路径
 dirs = "5.0"
+
+# URL 编码
+urlencoding = "2.1"

@@ -1,0 +1,30 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "popup",
+  "description": "Popup window permissions",
+  "windows": [
+    "popup-help",
+    "popup-about",
+    "popup-stats",
+    "popup-favorite-settings",
+    "popup-tag-settings",
+    "popup-lang-settings",
+    "popup-sidebar-system",
+    "popup-sidebar-user",
+    "popup-sidebar-favorite",
+    "popup-sidebar-tag"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-set-position",
+    "core:event:default",
+    "core:event:allow-emit",
+    "core:event:allow-listen"
+  ],
+  "remote": {
+    "urls": ["http://localhost:5173/*", "http://localhost:5174/*", "http://127.0.0.1:5173/*", "http://127.0.0.1:5174/*"]
+  }
+}

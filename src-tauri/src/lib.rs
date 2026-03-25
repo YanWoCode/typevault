@@ -8,12 +8,14 @@ mod fontconfig;
 mod preview;
 mod backup;
 mod app_fonts;
+mod popup;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
+        .manage(popup::PendingPopupData::default())
         .setup(|app| {
             // 启动日志 - 版权标记
             println!("TypeVault initialized. Original Project by buyike.");
@@ -37,9 +39,11 @@ pub fn run() {
             commands::get_disabled_fonts,
             commands::get_disabled_fonts_with_info,
             commands::load_cached_fonts,
+            commands::has_font_cache,
             commands::refresh_font_cache,
             commands::batch_disable_fonts,
             commands::batch_enable_fonts,
+            commands::disable_non_core_fonts,
             commands::get_font_preview,
             commands::get_font_preview_custom,
             commands::get_font_supported_scripts,
@@ -70,6 +74,15 @@ pub fn run() {
             commands::save_core_font_settings,
             commands::reset_to_default,
             commands::export_font,
+            popup::create_popup_window,
+            popup::close_popup_window,
+            popup::send_popup_data,
+            popup::send_to_main,
+            popup::get_main_window_position,
+            popup::set_popup_position,
+            popup::set_window_background,
+            popup::set_all_popups_always_on_top,
+            popup::popup_ready,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

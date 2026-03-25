@@ -5,4 +5,16 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   base: './',
+  server: {
+    port: 5173,
+    strictPort: true,  // 强制使用 5173，被占用时报错
+  },
+  build: {
+    rollupOptions: {
+      input: {
+        main: './index.html',
+        popup: './popup.html',
+      },
+    },
+  },
 })

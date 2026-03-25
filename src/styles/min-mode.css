@@ -1,0 +1,225 @@
+/**
+ * Copyright (c) 2026 buyike (TypeVault)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * 
+ * 最小模式样式 - 窗口宽度 < 575px 时自动启用
+ * 设计软件面板模式
+ */
+
+/* 最小模式下主区域占满宽度 */
+.app-layout.min-mode .main-area {
+  margin-left: 0;
+  width: 100%;
+}
+
+/* ========== 第一栏：栏目左对齐 + 置顶/关闭右对齐 ========== */
+.app-layout.min-mode .main-top {
+  padding: 8px 12px;
+  height: auto;
+}
+
+/* 隐藏正常模式的第一行 */
+.app-layout.min-mode .top-row-first {
+  display: none;
+}
+
+/* 最小模式第一行布局 */
+.app-layout.min-mode .min-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+/* 最小模式导航栏横排 - 左对齐 */
+.app-layout.min-mode .min-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.app-layout.min-mode .min-nav-item {
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.15s;
+}
+
+.app-layout.min-mode .min-nav-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.app-layout.min-mode .min-nav-item.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+/* 窗口按钮右对齐 */
+.app-layout.min-mode .min-window-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.app-layout.min-mode .min-window-btns .window-btn {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ========== 第二行：搜索 + 字族开关（统一宽度居中） ========== */
+.app-layout.min-mode .top-toolbar {
+  padding: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.app-layout.min-mode .toolbar-search-group {
+  width: 100%;
+  max-width: 100%;
+  flex: none;
+}
+
+/* 隐藏预览文字+字号组合 */
+.app-layout.min-mode .toolbar-preview-group {
+  display: none;
+}
+
+/* 隐藏批量操作按钮组 */
+.app-layout.min-mode .toolbar-batch-group,
+.app-layout.min-mode .toolbar-confirm-group {
+  display: none;
+}
+
+/* 字族开关紧凑 */
+.app-layout.min-mode .toolbar-family-toggle {
+  padding: 6px 12px;
+  font-size: 13px;
+  min-width: 40px;
+}
+
+/* ========== 中间：卡片区域（统一宽度居中） ========== */
+.app-layout.min-mode .main-content {
+  padding: 8px 12px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* 单列卡片 */
+.app-layout.min-mode .font-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 卡片宽度 */
+.app-layout.min-mode .font-card,
+.app-layout.min-mode .font-card-simple {
+  width: 100%;
+  min-width: auto;
+  padding: 12px;
+}
+
+/* 最小模式卡片信息栏 */
+.app-layout.min-mode .card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.app-layout.min-mode .card-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.app-layout.min-mode .card-name {
+  font-size: 14px;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-layout.min-mode .card-tag {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+/* 最小模式卡片操作按钮 - 只显示复制和对比 */
+.app-layout.min-mode .card-actions-simple {
+  display: flex;
+  gap: 6px;
+}
+
+.app-layout.min-mode .card-actions-simple .card-action-simple {
+  width: 28px;
+  height: 28px;
+}
+
+.app-layout.min-mode .card-actions-simple .card-action-simple svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 最小模式卡片预览区 */
+.app-layout.min-mode .card-preview {
+  padding: 10px 0;
+  line-height: 1.4;
+  min-height: 40px;
+}
+
+/* ========== 底部：预览文字 + 字号 ========== */
+.app-layout.min-mode .main-bottom {
+  display: flex;
+  padding: 8px 12px;
+  height: auto;
+  min-height: 48px;
+  background: var(--bg-main);
+  border-top: 1px solid var(--border);
+  justify-content: center;
+  align-items: center;
+}
+
+/* 隐藏操作按钮 */
+.app-layout.min-mode .main-bottom .action-bar,
+.app-layout.min-mode .bottom-actions {
+  display: none;
+}
+
+/* 底部输入组 */
+.app-layout.min-mode .bottom-input-group {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  width: auto;
+  max-width: 100%;
+}
+
+.app-layout.min-mode .preview-text-input-bottom {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-layout.min-mode .size-display {
+  flex-shrink: 0;
+}
+
+/* 隐藏底部状态栏 */
+.app-layout.min-mode .status-bar {
+  display: none;
+}
+
+/* 最小模式深色模式适配 */
+.app-layout.min-mode.dark-mode .main-top,
+.app-layout.min-mode.dark-mode .main-bottom {
+  background: var(--bg-main);
+}

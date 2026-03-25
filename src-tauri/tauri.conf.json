@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "TypeVault",
-  "version": "0.7.0",
+    "version": "0.8.0",
   "identifier": "com.buyike.typevault",
   "build": {
     "frontendDist": "../dist",
@@ -13,17 +13,17 @@
     "windows": [
       {
         "title": "字匣 TypeVault",
-        "width": 675,
-        "height": 800,
-        "minWidth": 380,
-        "minHeight": 800,
+        "width": 630,
+        "height": 690,
+        "minWidth": 290,
+        "minHeight": 648,
         "x": 50,
         "y": 50,
         "resizable": true,
         "fullscreen": false,
         "decorations": false,
         "center": false,
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#fafafa"
       }
     ],
     "security": {
@@ -32,7 +32,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb"],
+    "targets": ["deb", "msi"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -40,12 +40,18 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "shortDescription": "A local font management tool",
-    "longDescription": "TypeVault is a free and open-source local font management tool for managing, previewing, and comparing fonts.",
+    "shortDescription": "A local font management tool - 本地字体管理工具",
+    "longDescription": "TypeVault is a free and open-source local font management tool. TypeVault字匣是一款专注本地字体管理的免费开源软件。具有智能管理、设计适配、纯净安全等特点。",
     "category": "Utility",
     "linux": {
       "deb": {
         "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "fontconfig"]
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": true
       }
     }
   }

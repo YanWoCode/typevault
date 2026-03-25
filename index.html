@@ -5,6 +5,36 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>glyphbox</title>
+    <style>
+      /* 默认背景色，防止白色闪烁 */
+      html, body {
+        background: #fafafa;
+        margin: 0;
+        padding: 0;
+      }
+      html.dark-mode, html.dark-mode body {
+        background: #292a2d;
+      }
+    </style>
+    <script>
+      // 在任何内容加载前设置主题
+      (function() {
+        var params = new URLSearchParams(window.location.search);
+        // 优先使用 URL 参数
+        var darkMode = params.get('darkMode');
+        if (darkMode === 'true') {
+          document.documentElement.classList.add('dark-mode');
+        } else if (darkMode === 'false') {
+          // 明确指定浅色模式，不做任何操作
+        } else {
+          // 没有 URL 参数时，从 localStorage 读取
+          var saved = localStorage.getItem('typevault_darkMode');
+          if (saved === 'true') {
+            document.documentElement.classList.add('dark-mode');
+          }
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

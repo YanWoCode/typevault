@@ -8,7 +8,7 @@ set -e
 # 配置
 APP_NAME="TypeVault"
 APP_DIR="typevault"
-VERSION="0.6.1"
+VERSION="0.8.0"
 ARCH="amd64"
 
 # 获取脚本所在目录的父目录（项目根目录）

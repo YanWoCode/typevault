@@ -14,7 +14,7 @@ BUNDLE_DIR="${PROJECT_ROOT}/src-tauri/target/release/bundle/deb"
 APPID="com.buyike.typevault"
 APP_NAME="TypeVault"
 APP_NAME_CN="字匣"
-VERSION="0.7.0"
+VERSION="0.8.0"
 ARCH="amd64"
 
 # 查找原始 deb 包
@@ -124,9 +124,8 @@ Architecture: $ARCH
 Maintainer: buyike
 Priority: optional
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig
-Description: $APP_NAME - A local font management tool
- TypeVault is a free and open-source local font management tool
- for managing, previewing, and comparing fonts.
+Description: TypeVault - A local font management tool
+ TypeVault字匣是一款专注本地字体管理的免费开源软件。具有智能管理、设计适配、纯净安全等特点。
 EOF
 
 # 构建新的 deb 包
