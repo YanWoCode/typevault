@@ -281,6 +281,72 @@ function FontList({
 
   // 卡片视图
   if (viewMode === 'card') {
+    const cardElements = processedFonts.map((fontGroup, index) => {
+      const variants = (fontGroup as FontGroup).variants || [fontGroup]
+      // 字族模式用 preferred_family 或 family，非字族模式用 path
+      const familyKey = familyMode 
+        ? ((fontGroup as FontGroup).preferred_family || fontGroup.family)
+        : fontGroup.path
+      const currentWeightIndex = selectedWeightIndex[familyKey] ?? 0
+      const currentFont = variants[currentWeightIndex] || variants[0]
+      
+      // 检查收藏状态
+      // 需要检查所有可能的收藏 key：familyKey、family、preferred_family
+      const preferredFamily = (fontGroup as FontGroup).preferred_family
+      const isFavoriteCheck = familyMode
+        ? (favoriteFonts.has(familyKey) || 
+           favoriteFonts.has(fontGroup.family) || 
+           !!(preferredFamily && favoriteFonts.has(preferredFamily)))
+        : favoriteFonts.has(familyKey)
+
+      return (
+        <FontCard
+          key={familyKey}
+          font={fontGroup}
+          familyKey={familyKey}
+          currentWeightIndex={currentWeightIndex}
+          previewText={previewText}
+          fontSize={fontSize}
+          familyMode={familyMode}
+          displayOptions={cardDisplayOptions}
+          isFavorite={isFavoriteCheck}
+          inCompare={isInCompare(fontGroup)}
+          fontTags={fontTags[currentFont.path] || []}
+          isSelected={selectedCard === familyKey}
+          selectedWeightIndex={selectedWeightIndex}
+          onSetSelectedWeightIndex={onSetSelectedWeightIndex}
+          onToggleFavorite={() => onToggleFavorite(familyKey, {
+            preferred_family: (fontGroup as FontGroup).preferred_family ?? undefined,
+            family: fontGroup.family
+          })}
+          onToggleCompare={() => onToggleCompare(fontGroup)}
+          onOpenTagging={() => onOpenTagging(fontGroup)}
+          onRemoveTag={(tagName) => onRemoveTag(currentFont.path, tagName)}
+          onDisable={() => onDisable(currentFont)}
+          onDelete={() => onDelete(currentFont)}
+          deleteEnabled={deleteEnabled}
+          onContextMenu={(e) => onContextMenu(e, currentFont, familyKey)}
+          onSelectBatch={(sel) => {
+            const newSet = new Set(selectedFonts)
+            if (sel) {
+              // 存储路径而不是 familyKey，确保删除时能找到正确文件
+              newSet.add(currentFont.path)
+            } else {
+              newSet.delete(currentFont.path)
+            }
+            onSetSelectedFonts(newSet)
+          }}
+          onShowDetail={() => onShowDetail(currentFont)}
+          onSelect={() => onSelectCard(familyKey)}
+          showTooltip={showTooltip}
+          hideTooltip={hideTooltip}
+          licenseSettings={licenseSettings}
+          onSetLicense={onSetLicense}
+          minMode={minMode}
+        />
+      )
+    })
+
     return (
       <div
         ref={gridRef}
@@ -289,71 +355,7 @@ function FontList({
           '--card-width': `${cardWidth > 0 ? cardWidth : 500}px`
         } as React.CSSProperties}
       >
-        {renderEmptyState() || processedFonts.map((fontGroup, index) => {
-          const variants = (fontGroup as FontGroup).variants || [fontGroup]
-          // 字族模式用 preferred_family 或 family，非字族模式用 path
-          const familyKey = familyMode 
-            ? ((fontGroup as FontGroup).preferred_family || fontGroup.family)
-            : fontGroup.path
-          const currentWeightIndex = selectedWeightIndex[familyKey] ?? 0
-          const currentFont = variants[currentWeightIndex] || variants[0]
-          
-          // 检查收藏状态
-          // 需要检查所有可能的收藏 key：familyKey、family、preferred_family
-          const preferredFamily = (fontGroup as FontGroup).preferred_family
-          const isFavoriteCheck = familyMode
-            ? (favoriteFonts.has(familyKey) || 
-               favoriteFonts.has(fontGroup.family) || 
-               !!(preferredFamily && favoriteFonts.has(preferredFamily)))
-            : favoriteFonts.has(familyKey)
-
-          return (
-            <FontCard
-              key={familyKey}
-              font={fontGroup}
-              familyKey={familyKey}
-              currentWeightIndex={currentWeightIndex}
-              previewText={previewText}
-              fontSize={fontSize}
-              familyMode={familyMode}
-              displayOptions={cardDisplayOptions}
-              isFavorite={isFavoriteCheck}
-              inCompare={isInCompare(fontGroup)}
-              fontTags={fontTags[currentFont.path] || []}
-              isSelected={selectedCard === familyKey}
-              selectedWeightIndex={selectedWeightIndex}
-              onSetSelectedWeightIndex={onSetSelectedWeightIndex}
-              onToggleFavorite={() => onToggleFavorite(familyKey, {
-                preferred_family: (fontGroup as FontGroup).preferred_family ?? undefined,
-                family: fontGroup.family
-              })}
-              onToggleCompare={() => onToggleCompare(fontGroup)}
-              onOpenTagging={() => onOpenTagging(fontGroup)}
-              onRemoveTag={(tagName) => onRemoveTag(currentFont.path, tagName)}
-              onDisable={() => onDisable(currentFont)}
-              onDelete={() => onDelete(currentFont)}
-              deleteEnabled={deleteEnabled}
-              onContextMenu={(e) => onContextMenu(e, currentFont, familyKey)}
-              onSelectBatch={(sel) => {
-                const newSet = new Set(selectedFonts)
-                if (sel) {
-                  // 存储路径而不是 familyKey，确保删除时能找到正确文件
-                  newSet.add(currentFont.path)
-                } else {
-                  newSet.delete(currentFont.path)
-                }
-                onSetSelectedFonts(newSet)
-              }}
-              onShowDetail={() => onShowDetail(currentFont)}
-              onSelect={() => onSelectCard(familyKey)}
-              showTooltip={showTooltip}
-              hideTooltip={hideTooltip}
-              licenseSettings={licenseSettings}
-              onSetLicense={onSetLicense}
-              minMode={minMode}
-            />
-          )
-        })}
+        {renderEmptyState() || cardElements}
       </div>
     )
   }

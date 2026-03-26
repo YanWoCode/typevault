@@ -271,6 +271,7 @@ export async function showStatsWindow(data?: StatsData): Promise<void> {
         background_color: bgColor,
         dark_mode: darkMode,
         always_on_top: false,
+        resizable: true,
       },
     })
   } catch (e) {
