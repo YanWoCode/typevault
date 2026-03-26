@@ -1087,7 +1087,6 @@ function CompareContent() {
           onClick={toggleAlwaysOnTop}
           onMouseEnter={(e) => showTooltip(e, alwaysOnTop ? '取消置顶' : '窗口置顶')}
           onMouseLeave={hideTooltip}
-          style={alwaysOnTop ? { color: 'var(--primary)' } : undefined}
         >
           <PinIcon />
         </button>

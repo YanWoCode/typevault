@@ -595,7 +595,8 @@ function App() {
           newSet.add(font.family)
         }
       }
-      return newSet
+      // 返回全新的 Set 确保引用变化，触发 React 重新渲染
+      return new Set(newSet)
     })
   }
   

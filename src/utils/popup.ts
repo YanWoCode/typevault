@@ -260,19 +260,16 @@ export async function showStatsWindow(data?: StatsData): Promise<void> {
   const bgColor = darkMode ? '#292a2d' : '#fafafa'
   
   try {
-    await invoke('create_popup_window', {
-      config: {
-        label: 'popup-stats',
-        title: '字体分析报告',
-        width: 450,
-        height: 650,
-        content_type: 'stats',
-        data: data ? JSON.stringify(data) : null,
-        background_color: bgColor,
-        dark_mode: darkMode,
-        always_on_top: false,
-        resizable: true,
-      },
+    await createPopupWindow({
+      label: 'popup-stats',
+      title: '字体分析报告',
+      width: 450,
+      height: 650,
+      contentType: 'stats',
+      data: data as unknown as Record<string, unknown>,
+      backgroundColor: bgColor,
+      alwaysOnTop: false,
+      resizable: true,
     })
   } catch (e) {
     console.error('[showStatsWindow] 创建失败:', e)

@@ -67,8 +67,8 @@ DESKTOP_FILE="data/usr/share/applications/TypeVault.desktop"
 if [ -f "$DESKTOP_FILE" ]; then
     echo "更新 desktop 文件..."
     sed -i 's|Exec=typevault|Exec=env WEBKIT_DISABLE_DMABUF_RENDERER=1 /opt/apps/typevault/files/typevault|g' "$DESKTOP_FILE"
-    # 添加中文描述
-    sed -i 's|Comment=.*|Comment=TypeVault字匣 - 本地字体管理工具|' "$DESKTOP_FILE"
+    # 添加中英文描述
+    sed -i 's|Comment=.*|Comment=TypeVault - Local Font Manager|' "$DESKTOP_FILE"
 fi
 
 # 解压并更新 control 文件
@@ -77,7 +77,12 @@ tar -xzf control.tar.gz -C control
 
 # 更新 control 内容
 NEW_SIZE=$(du -sk data/data | awk '{print $1}')
+sed -i "s/Package: type-vault/Package: typevault/" control/control
 sed -i "s/Installed-Size:.*/Installed-Size: ${NEW_SIZE}/" control/control
+# 去除重复的依赖
+sed -i "s/Depends:.*$/Depends: libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig/" control/control
+# 更新描述为中英文
+sed -i 's|Description:.*|Description: TypeVault - Local Font Manager|' control/control
 
 # 重新打包
 echo "重新打包..."

@@ -177,6 +177,40 @@ html.dark-mode {
 }
 
 /* ============================================
+   错误页面样式
+   ============================================ */
+.error-fallback {
+  padding: 20px;
+  color: var(--text-body);
+  font-family: var(--font-family);
+}
+
+.error-fallback h2 {
+  margin: 0 0 12px 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.error-fallback p {
+  margin: 0 0 16px 0;
+  color: var(--text-caption);
+}
+
+.error-fallback button {
+  padding: 8px 16px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.error-fallback button:hover {
+  background: var(--primary-hover);
+}
+
+/* ============================================
    组件基础样式
    ============================================ */
 

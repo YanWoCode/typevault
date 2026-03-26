@@ -30,7 +30,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: '20px', color: '#333', fontFamily: 'system-ui' }}>
+        <div className="error-fallback">
           <h2>出错了</h2>
           <p>{this.state.error?.message}</p>
           <button onClick={() => window.location.reload()}>刷新页面</button>

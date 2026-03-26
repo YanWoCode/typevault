@@ -291,13 +291,16 @@ function FontList({
       const currentFont = variants[currentWeightIndex] || variants[0]
       
       // 检查收藏状态
-      // 需要检查所有可能的收藏 key：familyKey、family、preferred_family
+      // 字族模式：检查 familyKey、family、preferred_family
+      // 非字族模式：同时检查路径和字族名称（因为收藏存储的是字族名称）
       const preferredFamily = (fontGroup as FontGroup).preferred_family
       const isFavoriteCheck = familyMode
         ? (favoriteFonts.has(familyKey) || 
            favoriteFonts.has(fontGroup.family) || 
            !!(preferredFamily && favoriteFonts.has(preferredFamily)))
-        : favoriteFonts.has(familyKey)
+        : (favoriteFonts.has(familyKey) || 
+           favoriteFonts.has(fontGroup.family) || 
+           !!(preferredFamily && favoriteFonts.has(preferredFamily)))
 
       return (
         <FontCard
@@ -459,7 +462,9 @@ function FontList({
             ? (favoriteFonts.has(familyKey) || 
                favoriteFonts.has(fontGroup.family) || 
                !!(preferredFamily && favoriteFonts.has(preferredFamily)))
-            : favoriteFonts.has(familyKey)
+            : (favoriteFonts.has(familyKey) || 
+               favoriteFonts.has(fontGroup.family) || 
+               !!(preferredFamily && favoriteFonts.has(preferredFamily)))
 
           return (
             <div 
