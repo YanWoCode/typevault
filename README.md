@@ -14,15 +14,17 @@
 
 ## 界面预览
 
-![窗口模式](public/窗口模式.png)
+![01窗口模式](public/01窗口模式.png)
 
-![边栏模式](public/边栏模式.png)
+![02边框模式](public/02边框模式.png)
 
-![对比面板](public/对比面板.png)
+![03关于](public/03关于.png)
 
-![统计面板](public/统计面板.png)
+![04统计](public/04统计.png)
 
-![字体详情](public/字体详情.png)
+![05对比面板](public/05对比面板.png)
+
+![06字体详情](public/06字体详情.png)
 
 ## 系统要求
 
