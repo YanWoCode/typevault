@@ -49,13 +49,14 @@ interface FontListProps {
   onSetWeightDropdownUp: (up: boolean) => void
   // 收藏
   favoriteFonts: Set<string>
-  onToggleFavorite: (familyKey: string) => void
+  onToggleFavorite: (familyKey: string, font?: { preferred_family?: string; family?: string }) => void
   // 对比
   compareFonts: CompareFont[]
   onToggleCompare: (font: FontInfo | FontGroup) => void
   // 标签
   fontTags: Record<string, string[]>
   onOpenTagging: (font: FontInfo | FontGroup) => void
+  onRemoveTag: (fontPath: string, tagName: string) => void
   // 选择
   selectedFonts: Set<string>
   onSetSelectedFonts: (fonts: Set<string>) => void
@@ -110,6 +111,7 @@ function FontList({
   onToggleCompare,
   fontTags,
   onOpenTagging,
+  onRemoveTag,
   selectedFonts,
   onSetSelectedFonts,
   selectedCard,
@@ -189,7 +191,8 @@ function FontList({
   }, [viewMode, previewText, fontSize])
 
   const getFamilyKey = useCallback((font: FontInfo | FontGroup, index: number): string => {
-    return font.family || (font as FontGroup).preferred_family || font.path || String(index)
+    // 使用 preferred_family 优先（与 App.tsx 中收藏判断逻辑一致）
+    return (font as FontGroup).preferred_family || font.family || font.path || String(index)
   }, [])
 
   const isInCompare = useCallback((font: FontInfo | FontGroup): boolean => {
@@ -288,12 +291,21 @@ function FontList({
       >
         {renderEmptyState() || processedFonts.map((fontGroup, index) => {
           const variants = (fontGroup as FontGroup).variants || [fontGroup]
-          // 字族模式用 family，非字族模式用 path 保证 key 唯一
+          // 字族模式用 preferred_family 或 family，非字族模式用 path
           const familyKey = familyMode 
-            ? ((fontGroup as FontGroup).preferred_family || fontGroup.family || String(index))
-            : (fontGroup.path || String(index))
+            ? ((fontGroup as FontGroup).preferred_family || fontGroup.family)
+            : fontGroup.path
           const currentWeightIndex = selectedWeightIndex[familyKey] ?? 0
           const currentFont = variants[currentWeightIndex] || variants[0]
+          
+          // 检查收藏状态
+          // 需要检查所有可能的收藏 key：familyKey、family、preferred_family
+          const preferredFamily = (fontGroup as FontGroup).preferred_family
+          const isFavoriteCheck = familyMode
+            ? (favoriteFonts.has(familyKey) || 
+               favoriteFonts.has(fontGroup.family) || 
+               !!(preferredFamily && favoriteFonts.has(preferredFamily)))
+            : favoriteFonts.has(familyKey)
 
           return (
             <FontCard
@@ -305,15 +317,19 @@ function FontList({
               fontSize={fontSize}
               familyMode={familyMode}
               displayOptions={cardDisplayOptions}
-              isFavorite={favoriteFonts.has(familyKey)}
+              isFavorite={isFavoriteCheck}
               inCompare={isInCompare(fontGroup)}
               fontTags={fontTags[currentFont.path] || []}
               isSelected={selectedCard === familyKey}
               selectedWeightIndex={selectedWeightIndex}
               onSetSelectedWeightIndex={onSetSelectedWeightIndex}
-              onToggleFavorite={() => onToggleFavorite(familyKey)}
+              onToggleFavorite={() => onToggleFavorite(familyKey, {
+                preferred_family: (fontGroup as FontGroup).preferred_family ?? undefined,
+                family: fontGroup.family
+              })}
               onToggleCompare={() => onToggleCompare(fontGroup)}
               onOpenTagging={() => onOpenTagging(fontGroup)}
+              onRemoveTag={(tagName) => onRemoveTag(currentFont.path, tagName)}
               onDisable={() => onDisable(currentFont)}
               onDelete={() => onDelete(currentFont)}
               deleteEnabled={deleteEnabled}
@@ -416,10 +432,10 @@ function FontList({
       <div className="font-list-body">
         {renderEmptyState() || sortedListFonts.map((fontGroup, index) => {
           const variants = (fontGroup as FontGroup).variants || [fontGroup]
-          // 字族模式用 family，非字族模式用 path 保证 key 唯一
+          // 字族模式用 preferred_family 或 family，非字族模式用 path
           const familyKey = familyMode 
-            ? ((fontGroup as FontGroup).preferred_family || fontGroup.family || String(index))
-            : (fontGroup.path || String(index))
+            ? ((fontGroup as FontGroup).preferred_family || fontGroup.family)
+            : fontGroup.path
           const currentFont = variants[0]
           const displayName = currentFont.family_zh || currentFont.family
           const weightBaseName = getWeightName(currentFont.weight)
@@ -434,6 +450,14 @@ function FontList({
           const license = userLicense || getLicenseStatus(currentFont)
           const version = currentFont.version || '—'
           const formatStr = (currentFont.format || '—').toUpperCase()
+          
+          // 检查收藏状态
+          const preferredFamily = (fontGroup as FontGroup).preferred_family
+          const isFavoriteCheck = familyMode
+            ? (favoriteFonts.has(familyKey) || 
+               favoriteFonts.has(fontGroup.family) || 
+               !!(preferredFamily && favoriteFonts.has(preferredFamily)))
+            : favoriteFonts.has(familyKey)
 
           return (
             <div 
@@ -493,19 +517,32 @@ function FontList({
               <div className="list-col list-col-size">{fileSize}</div>
               <div className="list-actions">
                 <button 
-                  className={`list-action-btn${favoriteFonts.has(familyKey) ? ' active' : ''}`}
-                  onClick={() => onToggleFavorite(familyKey)}
-                  onMouseEnter={(e) => showTooltip(e, favoriteFonts.has(familyKey) ? '取消收藏' : '收藏')}
+                  className={`list-action-btn${isFavoriteCheck ? ' active' : ''}`}
+                  onClick={() => onToggleFavorite(familyKey, {
+                    preferred_family: (fontGroup as FontGroup).preferred_family ?? undefined,
+                    family: fontGroup.family
+                  })}
+                  onMouseEnter={(e) => showTooltip(e, isFavoriteCheck ? '取消收藏' : '收藏')}
                   onMouseLeave={hideTooltip}
                 >
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill={favoriteFonts.has(familyKey) ? 'currentColor' : 'none'} stroke="currentColor">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill={isFavoriteCheck ? 'currentColor' : 'none'} stroke="currentColor">
                     <path d="M7 12l-5-4c-1-0.9-1-2.3 0-3.2 0.8-0.7 2-0.7 2.8 0l2.2 1.8 2.2-1.8c0.8-0.7 2-0.7 2.8 0 1 0.9 1 2.3 0 3.2L7 12z"/>
                   </svg>
                 </button>
                 <button 
                   className={`list-action-btn${(fontTags[currentFont.path]?.length || 0) > 0 ? ' active' : ''}`}
-                  onClick={() => onOpenTagging(currentFont)}
-                  onMouseEnter={(e) => showTooltip(e, '添加标签')}
+                  onClick={() => {
+                    const currentTags = fontTags[currentFont.path] || []
+                    if (currentTags.length > 0) {
+                      onRemoveTag(currentFont.path, currentTags[0])
+                    } else {
+                      onOpenTagging(currentFont)
+                    }
+                  }}
+                  onMouseEnter={(e) => {
+                    const currentTags = fontTags[currentFont.path] || []
+                    showTooltip(e, currentTags.length > 0 ? `${currentTags.join(', ')}（点击移除）` : '添加标签')
+                  }}
                   onMouseLeave={hideTooltip}
                 >
                   <svg width="14" height="14" viewBox="0 0 14 14" fill={(fontTags[currentFont.path]?.length || 0) > 0 ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1">

@@ -265,8 +265,52 @@ function App() {
   // 缓存是否存在（用于判断是否是首次安装/重新安装）
   const [hasCache, setHasCache] = useState<boolean | null>(null) // null = 未检测, true = 有缓存, false = 无缓存
   
-  // 免责声明同意状态（仅当无缓存时需要显示）
-  const [disclaimerAgreed, setDisclaimerAgreed] = useState(false)
+  // 当前版本号
+  const CURRENT_VERSION = '0.8.0'
+  
+  // 清除所有 localStorage 数据（首次运行时调用）
+  const clearAllLocalStorage = () => {
+    const keysToRemove: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key && (key.startsWith('typevault_') || key.startsWith('glyphbox_'))) {
+        keysToRemove.push(key)
+      }
+    }
+    keysToRemove.forEach(key => {
+      localStorage.removeItem(key)
+      console.log(`已清除数据: ${key}`)
+    })
+    return keysToRemove.length
+  }
+  
+  // 免责声明同意状态：通过后端检测是否是首次运行（重装后第一次运行）
+  // null 表示正在检测，true 表示已同意，false 表示需要显示免责声明
+  const [disclaimerAgreed, setDisclaimerAgreed] = useState<boolean | null>(null)
+  
+  // 检测是否是首次运行
+  useEffect(() => {
+    // 调用后端检测是否是首次运行
+    invoke<boolean>('check_first_run')
+      .then(isFirstRun => {
+        if (isFirstRun) {
+          // 首次运行（重装后），清除所有旧数据
+          const clearedCount = clearAllLocalStorage()
+          console.log(`首次运行，已清除 ${clearedCount} 条旧数据`)
+          // 显示免责声明弹窗让用户确认
+          setDisclaimerAgreed(false)
+        } else {
+          // 不是首次运行，检查是否已同意免责声明
+          const savedVersion = localStorage.getItem('typevault_disclaimerVersion')
+          setDisclaimerAgreed(savedVersion === CURRENT_VERSION)
+        }
+      })
+      .catch(err => {
+        console.error('检测首次运行失败:', err)
+        // 出错时，默认显示免责声明
+        setDisclaimerAgreed(false)
+      })
+  }, [])
   
   // 搜索防抖效果
   useEffect(() => {
@@ -528,13 +572,28 @@ function App() {
   }, [fontTags])
   
   // 切换收藏状态
-  const toggleFavorite = (familyKey: string) => {
+  const toggleFavorite = (familyKey: string, font?: { preferred_family?: string | null; family?: string }) => {
     setFavoriteFonts(prev => {
       const newSet = new Set(prev)
-      if (newSet.has(familyKey)) {
+      // 使用 ?? 确保空字符串也能正确判断，与 FontList 中 familyKey 计算逻辑一致
+      const preferredFamily = font?.preferred_family ?? null
+      const actualKey = preferredFamily || font?.family || familyKey
+      
+      // 检查是否已收藏（同时检查 family 作为备用）
+      const isFav = newSet.has(actualKey) || newSet.has(familyKey) || (font?.family && newSet.has(font.family))
+      
+      if (isFav) {
+        // 取消收藏：删除所有可能的 key
+        newSet.delete(actualKey)
         newSet.delete(familyKey)
+        if (font?.family) newSet.delete(font.family)
+        if (preferredFamily && preferredFamily !== actualKey) newSet.delete(preferredFamily)
       } else {
-        newSet.add(familyKey)
+        // 添加收藏：同时添加 preferred_family 和 family 作为备用检查
+        newSet.add(actualKey)
+        if (font?.family && font.family !== actualKey) {
+          newSet.add(font.family)
+        }
       }
       return newSet
     })
@@ -1082,15 +1141,10 @@ function App() {
         console.error('检测重复字体失败:', e)
       }
       
-      // 非静默模式下才弹出扫描结果面板（使用局部变量）
-      console.log(`[scanFonts] silent=${silent}, 弹窗条件: ${!silent}`)
+      // 非静默模式下才弹出扫描结果面板
       if (!silent) {
-        console.log('[scanFonts] 即将调用 showStatsWindow()')
         // 数据已保存到 localStorage，直接弹出统计窗口
         await showStatsWindow()
-        console.log('[scanFonts] showStatsWindow() 调用完成')
-      } else {
-        console.log('[scanFonts] 静默扫描，不弹出统计面板')
       }
     } catch (e) {
       console.error('扫描字体失败:', e)
@@ -1697,11 +1751,16 @@ function App() {
   }
   const scriptOptions = [...selectedScripts.map(s => scriptLabelMap[s] || s), '其他']
   
+  // 检查字体是否被收藏的辅助函数（与 FontList 中的逻辑保持一致）
+  const isFontFavorite = (font: FontInfo): boolean => {
+    // 使用与 processFonts 相同的逻辑获取 familyKey
+    const familyKey = font.preferred_family || font.family
+    // 检查是否在收藏列表中
+    return favoriteFonts.has(familyKey) || favoriteFonts.has(font.family)
+  }
+  
   // 收藏字体按风格分类统计
-  const favoriteFontsList = fonts.filter(f => {
-    const key = f.preferred_family || f.family
-    return favoriteFonts.has(key)
-  })
+  const favoriteFontsList = fonts.filter(isFontFavorite)
   const _favoriteCategories = fontCategories.filter(cat => 
     favoriteFontsList.some(f => getFontCategory(f) === cat)
   )
@@ -1754,10 +1813,7 @@ function App() {
     
     // 根据一级栏目筛选
     if (selectedPrimary === '收藏') {
-      filtered = fonts.filter(f => {
-        const key = f.preferred_family || f.family
-        return favoriteFonts.has(key)
-      })
+      filtered = fonts.filter(isFontFavorite)
       // 按字体分类筛选
       if (selectedSecondary && fontCategories.includes(selectedSecondary)) {
         filtered = filtered.filter(f => getFontCategory(f) === selectedSecondary)
@@ -1880,10 +1936,7 @@ function App() {
               // 收藏的二级菜单：全部 + 字体分类
               <>
                 {(() => {
-                  const favFonts = fonts.filter(f => {
-                    const key = f.preferred_family || f.family
-                    return favoriteFonts.has(key)
-                  })
+                  const favFonts = fonts.filter(isFontFavorite)
                   const totalCount = countFonts(favFonts)
                   const isActive = selectedPrimary === '收藏' && !selectedSecondary
                   return (
@@ -1905,10 +1958,7 @@ function App() {
                 })()}
                 {fontCategories.map((cat) => {
                   const isActive = selectedPrimary === '收藏' && selectedSecondary === cat
-                  const catFonts = fonts.filter(f => {
-                    const key = f.preferred_family || f.family
-                    return favoriteFonts.has(key) && getFontCategory(f) === cat
-                  })
+                  const catFonts = fonts.filter(f => isFontFavorite(f) && getFontCategory(f) === cat)
                   const count = countFonts(catFonts)
                   // 过滤掉数量为0的分类
                   if (count === 0) return null
@@ -2276,6 +2326,7 @@ function App() {
               onToggleCompare={handleToggleCompare}
               fontTags={fontTags}
               onOpenTagging={setTaggingFont}
+              onRemoveTag={removeTagFromFont}
               selectedFonts={selectedFonts}
               onSetSelectedFonts={setSelectedFonts}
               selectedCard={selectedCard}
@@ -2872,10 +2923,13 @@ function App() {
             <div className="help-divider"></div>
             <div className="help-content">
               {(() => {
-                // 收藏的字体文件列表
+                // 收藏的字体文件列表（兼容旧版本数据）
                 const favFonts = fonts.filter(f => {
-                  const key = f.preferred_family || f.family
-                  return favoriteFonts.has(key)
+                  const preferredFamily = f.preferred_family
+                  const family = f.family
+                  return favoriteFonts.has(preferredFamily || family) || 
+                         (preferredFamily && favoriteFonts.has(preferredFamily)) || 
+                         (family && favoriteFonts.has(family))
                 })
                 // 去重后的字体家族列表（用于显示数量）
                 const uniqueFamilies = new Set(favFonts.map(f => f.preferred_family || f.family))
@@ -2941,11 +2995,16 @@ function App() {
         </div>
       )}
 
-      {/* 首次启动免责声明弹窗（仅当无缓存时显示） */}
+      {/* 首次启动免责声明弹窗（重装后第一次运行时显示） */}
       <DisclaimerDialog
-        visible={hasCache === false && !disclaimerAgreed}
+        visible={disclaimerAgreed === false}
         onAgree={() => {
+          localStorage.setItem('typevault_disclaimerVersion', CURRENT_VERSION)
           setDisclaimerAgreed(true)
+          // 标记免责声明已同意
+          invoke('mark_disclaimer_agreed').catch(err => {
+            console.error('标记免责声明同意失败:', err)
+          })
           scanFonts()
         }}
       />

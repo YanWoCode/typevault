@@ -1,5 +1,5 @@
 #!/bin/bash
-# 将 Tauri 生成的标准 deb 包转换为 deepin 商店格式
+# 打包 deepin 商店格式 deb 包
 # deepin 商店要求:
 # 1. 包名使用倒置域名格式: com.buyike.typevault
 # 2. 安装路径: /opt/apps/${appid}/
@@ -18,7 +18,7 @@ VERSION="0.8.0"
 ARCH="amd64"
 
 # 查找原始 deb 包
-ORIG_DEB=$(find "$BUNDLE_DIR" -name "*.deb" -type f | head -1)
+ORIG_DEB=$(find "$BUNDLE_DIR" -name "TypeVault*.deb" -type f | head -1)
 if [ -z "$ORIG_DEB" ]; then
     echo "错误: 找不到原始 deb 包，请先运行 pnpm tauri build"
     exit 1
@@ -34,13 +34,16 @@ BUILD_DIR="$WORK_DIR/build"
 trap "rm -rf $WORK_DIR" EXIT
 
 # 解压原始 deb
-dpkg-deb -x "$ORIG_DEB" "$EXTRACT_DIR"
+mkdir -p "$EXTRACT_DIR"
+ar x "$ORIG_DEB" --output="$WORK_DIR"
+tar -xzf "$WORK_DIR/data.tar.gz" -C "$EXTRACT_DIR"
 
 # 创建 deepin 格式目录结构
 DEEPIN_ROOT="$BUILD_DIR/opt/apps/$APPID"
 mkdir -p "$DEEPIN_ROOT/entries/applications"
-mkdir -p "$DEEPIN_ROOT/entries/icons/hicolor/scalable/apps"
+mkdir -p "$DEEPIN_ROOT/entries/icons/hicolor/128x128/apps"
 mkdir -p "$DEEPIN_ROOT/files/bin"
+mkdir -p "$DEEPIN_ROOT/files/share/doc"
 
 # 1. 复制可执行文件
 if [ -f "$EXTRACT_DIR/usr/bin/typevault" ]; then
@@ -55,36 +58,23 @@ Version=1.0
 Type=Application
 Name=$APP_NAME
 Name[zh_CN]=$APP_NAME_CN
-Comment=A local font management tool
-Comment[zh_CN]=本地字体管理工具
+Comment=TypeVault字匣 - 本地字体管理工具
+Comment[zh_CN]=TypeVault字匣 - 本地字体管理工具
 Exec=/opt/apps/$APPID/files/bin/typevault
 Icon=$APPID
 Terminal=false
 Categories=Utility;Graphics;
 StartupNotify=true
+X-Deepin-Vendor=deepin
 EOF
 
-# 3. 复制图标 (优先使用 SVG，如果没有则用 PNG)
-if [ -f "$PROJECT_ROOT/src-tauri/icons/icon.svg" ]; then
-    cp "$PROJECT_ROOT/src-tauri/icons/icon.svg" "$DEEPIN_ROOT/entries/icons/hicolor/scalable/apps/$APPID.svg"
-else
-    # 使用 PNG 图标
-    ICON_DIR="$DEEPIN_ROOT/entries/icons/hicolor"
-    for size in 32 128 256; do
-        SRC_ICON="$EXTRACT_DIR/usr/share/icons/hicolor/${size}x${size}/apps/typevault.png"
-        if [ -f "$SRC_ICON" ]; then
-            mkdir -p "$ICON_DIR/${size}x${size}/apps"
-            cp "$SRC_ICON" "$ICON_DIR/${size}x${size}/apps/$APPID.png"
-        fi
-    done
-    # 也复制一份作为 scalable (实际是 PNG)
-    if [ -f "$EXTRACT_DIR/usr/share/icons/hicolor/128x128/apps/typevault.png" ]; then
-        cp "$EXTRACT_DIR/usr/share/icons/hicolor/128x128/apps/typevault.png" "$DEEPIN_ROOT/entries/icons/hicolor/scalable/apps/$APPID.png"
-    fi
+# 3. 复制图标
+ICON_SRC="$EXTRACT_DIR/usr/share/icons/hicolor/128x128/apps/typevault.png"
+if [ -f "$ICON_SRC" ]; then
+    cp "$ICON_SRC" "$DEEPIN_ROOT/entries/icons/hicolor/128x128/apps/$APPID.png"
 fi
 
 # 4. 复制 LICENSE 和文档文件
-mkdir -p "$DEEPIN_ROOT/files/share/doc"
 if [ -f "$PROJECT_ROOT/LICENSE" ]; then
     cp "$PROJECT_ROOT/LICENSE" "$DEEPIN_ROOT/files/share/doc/"
 fi
@@ -121,11 +111,14 @@ cat > "$BUILD_DIR/DEBIAN/control" << EOF
 Package: $APPID
 Version: $VERSION
 Architecture: $ARCH
-Maintainer: buyike
+Maintainer: buyike <buyike@users.noreply.gitee.com>
 Priority: optional
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig
-Description: TypeVault - A local font management tool
- TypeVault字匣是一款专注本地字体管理的免费开源软件。具有智能管理、设计适配、纯净安全等特点。
+Section: utils
+Homepage: https://gitee.com/buyike/typevault
+Description: TypeVault字匣 - 本地字体管理工具
+ TypeVault字匣是一款设计者自研自用、专注本地字体管理的免费开源软件。
+ 具有智能管理、设计适配、纯净安全等特点。
 EOF
 
 # 构建新的 deb 包
@@ -135,6 +128,7 @@ OUTPUT_DEB="${OUTPUT_DIR}/${APPID}_${VERSION}_${ARCH}.deb"
 
 dpkg-deb -b "$BUILD_DIR" "$OUTPUT_DEB"
 
-echo "=== 打包完成 ==="
+echo ""
+echo "=== deepin 包打包完成 ==="
 echo "输出文件: $OUTPUT_DEB"
 ls -lh "$OUTPUT_DEB"

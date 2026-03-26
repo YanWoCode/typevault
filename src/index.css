@@ -655,7 +655,12 @@ html.dark-mode {
 }
 
 /* ---------- 字重下拉模块 ---------- */
-/* 用法：weight-dropdown > weight-option */
+/* 用法：weight-dropdown-wrapper > weight-dropdown > weight-option */
+.weight-dropdown-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
 .weight-dropdown {
   position: absolute;
   top: 100%;

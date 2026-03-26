@@ -43,6 +43,7 @@ interface FontCardProps {
   onToggleFavorite: () => void
   onToggleCompare: () => void
   onOpenTagging: () => void
+  onRemoveTag: (tagName: string) => void
   onDisable: () => void
   onDelete: () => void
   onContextMenu: (e: React.MouseEvent) => void
@@ -78,6 +79,7 @@ function FontCard({
   onToggleFavorite,
   onToggleCompare,
   onOpenTagging,
+  onRemoveTag,
   onDisable,
   onDelete,
   onContextMenu,
@@ -194,8 +196,17 @@ function FontCard({
       {displayOptions.showTag && (
         <button
           className={`card-action-simple tag-btn${fontTags.length > 0 ? ' active' : ''}`}
-          onClick={(e) => { e.stopPropagation(); onOpenTagging() }}
-          onMouseEnter={(e) => showTooltip(e, fontTags.length > 0 ? `标签: ${fontTags.join(', ')}` : '添加标签')}
+          onClick={(e) => { 
+            e.stopPropagation()
+            if (fontTags.length > 0) {
+              // 有标签时移除第一个标签
+              onRemoveTag(fontTags[0])
+            } else {
+              // 没有标签时打开添加面板
+              onOpenTagging()
+            }
+          }}
+          onMouseEnter={(e) => showTooltip(e, fontTags.length > 0 ? `${fontTags.join(', ')}（点击移除）` : '添加标签')}
           onMouseLeave={hideTooltip}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill={fontTags.length > 0 ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1">

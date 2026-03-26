@@ -74,6 +74,8 @@ pub fn run() {
             commands::save_core_font_settings,
             commands::reset_to_default,
             commands::export_font,
+            commands::check_first_run,
+            commands::mark_disclaimer_agreed,
             popup::create_popup_window,
             popup::close_popup_window,
             popup::send_popup_data,

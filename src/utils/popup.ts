@@ -63,8 +63,6 @@ export async function createPopupWindow(config: PopupConfig): Promise<void> {
   const backgroundColor = config.backgroundColor || getThemeBackgroundColor()
   const darkMode = isDarkMode()
 
-  console.log('[popup] Creating popup window:', config.label, config.contentType)
-
   try {
     await invoke('create_popup_window', {
       config: {
@@ -72,7 +70,7 @@ export async function createPopupWindow(config: PopupConfig): Promise<void> {
         title: config.title,
         width: config.width,
         height: config.height,
-        resizable: config.resizable ?? false,
+        resizable: config.resizable ?? true,  // 默认可拉伸
         content_type: config.contentType,
         data: config.data ? JSON.stringify(config.data) : null,
         background_color: backgroundColor,
@@ -80,7 +78,6 @@ export async function createPopupWindow(config: PopupConfig): Promise<void> {
         always_on_top: config.alwaysOnTop ?? false,
       },
     })
-    console.log('[popup] Window created successfully:', config.label)
   } catch (e) {
     console.error('[popup] Failed to create window:', e)
     throw e
@@ -207,7 +204,6 @@ export async function showHelpWindow(): Promise<void> {
       title: '帮助',
       width: 450,
       height: 650,
-      resizable: false,
       contentType: 'help',
     },
     'center'
@@ -224,7 +220,6 @@ export async function showAboutWindow(): Promise<void> {
       title: '关于 TypeVault',
       width: 450,
       height: 650,
-      resizable: false,
       contentType: 'about',
     },
     'center'
@@ -264,14 +259,6 @@ export async function showStatsWindow(data?: StatsData): Promise<void> {
   const darkMode = localStorage.getItem('typevault_darkMode') === 'true'
   const bgColor = darkMode ? '#292a2d' : '#fafafa'
   
-  console.log('[showStatsWindow] 开始创建统计窗口...', { 
-    label: 'popup-stats', 
-    title: '字体分析报告',
-    width: 450,
-    height: 650,
-    data: !!data
-  })
-  
   try {
     await invoke('create_popup_window', {
       config: {
@@ -279,7 +266,6 @@ export async function showStatsWindow(data?: StatsData): Promise<void> {
         title: '字体分析报告',
         width: 450,
         height: 650,
-        resizable: false,
         content_type: 'stats',
         data: data ? JSON.stringify(data) : null,
         background_color: bgColor,
@@ -287,7 +273,6 @@ export async function showStatsWindow(data?: StatsData): Promise<void> {
         always_on_top: false,
       },
     })
-    console.log('[showStatsWindow] 统计窗口创建成功')
   } catch (e) {
     console.error('[showStatsWindow] 创建失败:', e)
   }
@@ -327,7 +312,6 @@ export async function showSettingsWindow(data?: SettingsData): Promise<void> {
       title: '设置',
       width: 450,
       height: 650,
-      resizable: false,
       contentType: 'settings',
       data: data as unknown as Record<string, unknown>,
     },
@@ -350,7 +334,6 @@ export async function showPopupDialog(
       title,
       width,
       height,
-      resizable: false,
       contentType,
     },
     'center'
@@ -406,7 +389,6 @@ export async function showCompareWindow(data: CompareData): Promise<void> {
       title: '字体对比',
       width: 650,
       height: 500,
-      resizable: true,
       contentType: 'compare',
       data: data as unknown as Record<string, unknown>,
     },
@@ -457,7 +439,6 @@ export async function showFontDetailWindow(data: FontDetailData): Promise<void> 
       title: '字体详情',
       width: 480,
       height: 620,
-      resizable: false,
       contentType: 'font-detail',
       data: data as unknown as Record<string, unknown>,
     },

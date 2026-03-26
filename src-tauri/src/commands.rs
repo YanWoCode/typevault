@@ -10,6 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 use rayon::prelude::*;
+use tauri::Manager;
 
 /// 判断字体是否为系统字体（来自 /usr/share/fonts/ 或 /usr/local/share/fonts/）
 fn is_system_font(path: &std::path::Path) -> bool {
@@ -2840,4 +2841,63 @@ pub fn export_font(source_path: String, dest_path: String) -> Result<String, Str
         .map_err(|e| format!("复制文件失败: {}", e))?;
     
     Ok(format!("已导出到: {}", dest_path))
+}
+
+/// 检查是否是首次运行（重装后第一次运行）
+/// 通过检查应用数据目录下的安装标识文件来判断
+/// 返回 true 表示首次运行，false 表示不是首次运行
+#[tauri::command]
+pub fn check_first_run(app_handle: tauri::AppHandle) -> Result<bool, String> {
+    // 获取应用数据目录
+    let data_dir = app_handle.path().app_data_dir()
+        .map_err(|e| format!("获取数据目录失败: {}", e))?;
+    
+    let install_marker = data_dir.join(".installed");
+    
+    // 检查安装标识文件是否存在
+    if install_marker.exists() {
+        // 文件存在，不是首次运行
+        return Ok(false);
+    }
+    
+    // 文件不存在，是首次运行
+    // 创建数据目录（如果不存在）
+    if !data_dir.exists() {
+        std::fs::create_dir_all(&data_dir)
+            .map_err(|e| format!("创建数据目录失败: {}", e))?;
+    }
+    
+    // 创建安装标识文件
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    
+    std::fs::write(&install_marker, format!("installed:{}", timestamp))
+        .map_err(|e| format!("创建安装标识失败: {}", e))?;
+    
+    println!("首次运行检测：创建安装标识文件 {:?}", install_marker);
+    
+    Ok(true)
+}
+
+/// 标记免责声明已同意
+#[tauri::command]
+pub fn mark_disclaimer_agreed(app_handle: tauri::AppHandle) -> Result<(), String> {
+    let data_dir = app_handle.path().app_data_dir()
+        .map_err(|e| format!("获取数据目录失败: {}", e))?;
+    
+    let agreed_marker = data_dir.join(".disclaimer_agreed");
+    
+    // 创建数据目录（如果不存在）
+    if !data_dir.exists() {
+        std::fs::create_dir_all(&data_dir)
+            .map_err(|e| format!("创建数据目录失败: {}", e))?;
+    }
+    
+    // 创建同意标识文件
+    std::fs::write(&agreed_marker, "agreed")
+        .map_err(|e| format!("创建同意标识失败: {}", e))?;
+    
+    Ok(())
 }

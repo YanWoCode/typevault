@@ -89,12 +89,11 @@ export function WeightDropdown({
     option.weight === value.weight && option.is_italic === value.is_italic
   
   return (
-    <span style={{ position: 'relative', display: 'inline-block' }}>
+    <span className="weight-dropdown-wrapper">
       <button
         ref={triggerRef}
         className={triggerClassName}
         onClick={() => setIsOpen(!isOpen)}
-        style={{ cursor: 'pointer' }}
       >
         {formatLabel(value)}
       </button>
