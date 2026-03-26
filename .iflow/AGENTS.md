@@ -909,3 +909,53 @@ const isFavoriteCheck = familyMode
 | `com.buyike.typevault_0.8.0_amd64.deb` | 5.8MB | deepin 商店格式 |
 
 **依赖：** libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig
+
+---
+
+### 2026-03-26 修改记录（下午）- Bug修复 & 代码规范优化
+
+#### 收藏状态显示修复
+
+**问题：** 字族模式关闭时，收藏图标不显示收藏状态
+
+**原因分析：**
+- 字族模式开启：`familyKey` 是字族名称，收藏存储字族名称，检查匹配 ✅
+- 字族模式关闭：`familyKey` 是字体路径，收藏存储字族名称，检查不匹配 ❌
+
+**修复方案：** 非字族模式下同时检查字族名称
+
+```typescript
+const isFavoriteCheck = familyMode
+  ? (favoriteFonts.has(familyKey) || favoriteFonts.has(fontGroup.family) || ...)
+  : (favoriteFonts.has(familyKey) || favoriteFonts.has(fontGroup.family) || ...)  // 同样检查字族名称
+```
+
+**修改文件：** `src/components/FontList/FontList.tsx` - 卡片视图和列表视图
+
+#### 统计面板拉伸修复
+
+**问题：** 统计面板不可拉伸调整大小
+
+**原因：** `showStatsWindow` 直接调用 `invoke`，绕过了 `createPopupWindow` 统一函数
+
+**修复：** 改用 `createPopupWindow` 函数，确保 `resizable` 参数正确传递
+
+**修改文件：** `src/utils/popup.ts`
+
+#### 代码规范优化
+
+**移除内联样式：**
+1. `PopupDialog.tsx:1090` - 置顶按钮激活状态改用 CSS 类 `.window-btn.active`
+2. `main.tsx:33` - 错误页面改用 CSS 类 `.error-fallback`
+3. `index.css` - 新增 `.error-fallback` 样式定义
+
+#### 打包脚本优化
+
+**标准包描述更新：**
+- 英文：TypeVault - Local Font Manager
+- 中文：TypeVault字匣是一款专注本地字体管理的免费开源软件
+
+**包信息：**
+- 标准包：`typevault-buyike_0.8.0_amd64.deb` (8.2MB)
+- deepin包：`com.buyike.typevault_0.8.0_amd64.deb` (5.8MB)
+- 依赖：libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig

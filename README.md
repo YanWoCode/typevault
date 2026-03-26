@@ -16,9 +16,9 @@
 
 ![窗口模式](public/窗口模式.png)
 
-![边栏模式png](public/边栏模式.png)
+![边栏模式](public/边栏模式.png)
 
-![深色模式](public/深色模式.png)
+![对比面板](public/对比面板.png)
 
 ![统计面板](public/统计面板.png)
 
