@@ -820,3 +820,92 @@ await scanFonts(false)
 - ✅ 组件化程度高，跨平台兼容性好
 - ✅ 样式系统完善，支持深色模式
 - ✅ 弹窗架构统一，WIN 平台无需额外修改
+
+---
+
+### 2026-03-26 修改记录 - 收藏功能修复 & 代码优化
+
+#### 收藏状态显示修复
+
+**问题：** 有实际收藏，但卡片上收藏图标不显示收藏状态
+
+**原因分析：** 
+- `isFavoriteCheck` 只检查 `familyKey` 和 `fontGroup.family`
+- 没有检查 `preferred_family`
+- 当 `preferred_family` 存在且与 `family` 不同时，可能导致收藏状态不匹配
+
+**修复方案：**
+```typescript
+// 检查收藏状态
+const preferredFamily = (fontGroup as FontGroup).preferred_family
+const isFavoriteCheck = familyMode
+  ? (favoriteFonts.has(familyKey) || 
+     favoriteFonts.has(fontGroup.family) || 
+     !!(preferredFamily && favoriteFonts.has(preferredFamily)))
+  : favoriteFonts.has(familyKey)
+```
+
+**修改文件：**
+- `src/components/FontList/FontList.tsx` - 卡片视图和列表视图
+
+#### 首次运行逻辑修改
+
+**需求：** 第一次运行时先清除所有旧数据，然后显示免责声明弹窗让用户确认
+
+**修改前：**
+- 清除数据后刷新页面
+
+**修改后：**
+- 清除数据后直接显示免责声明弹窗
+- 不再刷新页面
+
+**修改文件：**
+- `src/App.tsx` - useEffect 检测首次运行逻辑
+
+#### 调试代码清理
+
+**移除的调试日志：**
+| 文件 | 位置 | 内容 |
+|------|------|------|
+| App.tsx | toggleFavorite | 收藏切换详细日志 |
+| App.tsx | scanFonts | 扫描流程日志 |
+| FontList.tsx | 卡片视图 | 收藏状态检查日志 |
+| FontList.tsx | 列表视图 | 收藏状态检查日志 |
+| popup.ts | createPopupWindow | 弹窗创建日志 |
+| popup.ts | showStatsWindow | 统计窗口日志 |
+
+#### 开发规范修复
+
+**WeightDropdown 内联样式迁移：**
+- 移除 `style={{ position: 'relative', display: 'inline-block' }}`
+- 新增 CSS 类 `.weight-dropdown-wrapper`
+- 移除按钮 `style={{ cursor: 'pointer' }}`
+
+**修改文件：**
+- `src/components/common/WeightDropdown.tsx`
+- `src/index.css`
+
+#### 打包脚本更新
+
+**标准包：**
+- 包名：`typevault-buyike_版本_架构.deb`
+- 安装路径：`/opt/apps/typevault/files`
+- 环境变量：`WEBKIT_DISABLE_DMABUF_RENDERER=1`
+
+**deepin 商店包：**
+- 包名：`com.buyike.typevault_版本_架构.deb`
+- 符合 deepin 商店规范
+- 包含 info 文件和 entries 目录结构
+
+**修改文件：**
+- `scripts/repack-deb.sh`
+- `scripts/pack-deepin.sh`
+
+#### 最终打包结果
+
+| 包名 | 大小 | 用途 |
+|------|------|------|
+| `typevault-buyike_0.8.0_amd64.deb` | 8.2MB | 通用标准包 |
+| `com.buyike.typevault_0.8.0_amd64.deb` | 5.8MB | deepin 商店格式 |
+
+**依赖：** libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig
