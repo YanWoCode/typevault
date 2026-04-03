@@ -239,22 +239,22 @@ function AboutContent() {
           <tbody>
             <tr>
               <td><strong>系统级风险</strong></td>
-              <td>不当使用可能导致系统界面字体丢失、乱码或应用程序显示异常</td>
+              <td>涉及系统级字体文件操作，不当使用可能导致系统界面字体丢失、乱码或应用程序显示异常</td>
             </tr>
             <tr>
               <td><strong>按原样提供</strong></td>
-              <td>不提供任何形式的明示或暗示担保</td>
+              <td>本软件开发以自用为主，按"原样"(AS-IS) 提供，不提供任何形式的明示或暗示担保</td>
             </tr>
             <tr>
               <td><strong>责任自负</strong></td>
-              <td>操作前请自行备份重要数据，因使用导致的损失开发者不承担责任</td>
+              <td>操作前请自行备份重要数据，因使用导致的任何损失开发者不承担法律责任</td>
             </tr>
             <tr>
-              <td><strong>备份提醒</strong></td>
-              <td>内置自动备份，但不保证100%恢复成功</td>
+              <td><strong>备份说明</strong></td>
+              <td>内置自动备份功能，但不保证100%恢复成功，建议保留系统级完整备份</td>
             </tr>
             <tr>
-              <td><strong>免费声明</strong></td>
+              <td><strong>特别说明</strong></td>
               <td>本软件完全免费，任何收费行为均为第三方冒充，请勿上当</td>
             </tr>
           </tbody>

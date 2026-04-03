@@ -27,9 +27,10 @@ export function DisclaimerDialog({ visible, onAgree }: DisclaimerDialogProps) {
           <span className="disclaimer-title">免责声明</span>
         </div>
         <div className="disclaimer-content">
-          <p>本软件涉及系统级字体文件操作，不当使用可能导致系统界面字体丢失、乱码或应用程序显示异常。</p>
-          <p>软件按"原样"提供，不提供任何形式的担保。操作前请自行备份重要数据，因使用本软件导致的任何损失，开发者不承担责任。</p>
-          <p>内置自动备份功能，但不能保证100%恢复成功，建议保留系统级完整备份。</p>
+          <p><strong>系统级风险</strong>：本软件涉及系统级字体文件操作，不当使用可能导致系统界面字体丢失、乱码或应用程序显示异常。</p>
+          <p><strong>按原样提供</strong>：本软件开发以自用为主，软件按"原样"(AS-IS) 提供，不提供任何形式的明示或暗示担保。</p>
+          <p><strong>责任自负</strong>：操作前请自行备份重要数据。因使用本软件导致的任何损失，开发者不承担任何法律责任或经济赔偿责任。</p>
+          <p><strong>备份说明</strong>：本软件内置自动备份功能，但不能保证100%恢复成功，建议保留系统级完整备份。</p>
           <p className="disclaimer-note">本软件完全免费，任何收费行为均为第三方冒充，请勿上当。</p>
           <p className="disclaimer-tip">点击"同意并扫描"即表示您已阅读并同意上述条款，应用将开始扫描系统字体。如您不同意，请点击"退出"。</p>
         </div>
