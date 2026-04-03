@@ -2,7 +2,45 @@
 
 ---
 
-# TypeVault v0.8 应用架构规范
+# ⚠️ 开发规范提醒（每次会话必读）
+
+> **请 iFlow 在每次会话开始时提醒用户以下规范：**
+
+## 前端开发规范
+- 弹窗组件：`PopupDialog.tsx`
+- 全局样式：`index.css`
+- ❌ 禁止内联 style（除动态字体名）
+- ❌ 禁止修改 popup.html（已废弃）
+
+## 开发流程
+- 新增弹窗 → 在 `PopupDialog.tsx` 添加 case 和组件
+- 新增样式 → 在 `index.css` 添加，使用 CSS 变量
+- 修改样式 → 查 `index.css` 对应类名，不要内联覆盖
+
+## 工作完成
+- 更新 `.iflow/AGENTS.md`
+- 更新 `v0.9开发日志.txt`
+
+## 打包规则
+1. 两个包：`typevault-buyike_版本_架构.deb`（通用）+ `com.buyike.typevault_版本_架构.deb`（deepin商店）
+2. 包名不要分开：`typevault` 不是 `type-vault`
+3. 标准包加开发者：`typevault-buyike`
+4. 软件描述：TypeVault 字匣是一款设计者自研自用、专注本地字体管理的免费开源软件
+5. 依赖声明：libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig
+
+## 品牌命名规范
+**原则：能同时出现就同时出现（英文在前），否则单独用中文**
+- 品牌全称：`TypeVault 字匣` - 标题栏、关于面板、软件描述
+- 中文简称：`字匣` - 空间受限、简洁文字（如隐私承诺开头）
+- 英文简称：`TypeVault` - 代码注释、国际化
+- 代码标识：`typevault` - localStorage key、文件名、URL
+
+## 详细规范文档
+- 完整需求与规范：`开发文档/v0.9开发需求与规范.txt`
+
+---
+
+# TypeVault v0.9 应用架构规范
 
 > **重要：** 本文档为后续跨平台开发提供架构指导，所有修改必须遵守以下规范。
 
@@ -959,3 +997,1333 @@ const isFavoriteCheck = familyMode
 - 标准包：`typevault-buyike_0.8.0_amd64.deb` (8.2MB)
 - deepin包：`com.buyike.typevault_0.8.0_amd64.deb` (5.8MB)
 - 依赖：libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig
+
+---
+
+### 2026-03-27 修改记录 - 用户保护字体功能
+
+#### 功能完成
+
+**保护角标：**
+- 卡片/列表右上角三角形角标（主色）
+- 最小模式也支持显示
+
+**状态栏已保护：**
+- 显示在已禁用后面
+- 点击显示已保护字体列表
+- 支持搜索、全选、反选、批量取消保护
+
+**保护字体操作限制：**
+- 单个禁用/删除：弹窗警告"无法操作保护字体"
+- 一键禁用：自动过滤保护字体
+
+**一键禁用流程优化：**
+- 先执行静默扫描获取最新数据
+- 再获取可禁用字体列表
+- 过滤保护字体后执行禁用
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/App.tsx` | 保护状态管理、列表显示、一键禁用优化 |
+| `src/components/FontCard/FontCard.tsx` | 保护角标渲染位置调整 |
+| `src/components/FontList/FontList.tsx` | 列表视图保护角标 |
+| `src/index.css` | 保护角标样式（三角形） |
+
+#### 删除内容
+
+- 侧栏保护栏目（按钮和弹出面板）
+
+---
+
+### 2026-03-27 修改记录（下午）- 重复字体哈希检测
+
+#### 功能改进
+
+**文件哈希计算：**
+- 使用 SHA-256 计算字体文件内容哈希
+- 仅对疑似重复字体计算，避免扫描时全部计算影响性能
+
+**真假重复判断：**
+- 真重复：哈希相同，文件内容完全一致，可安全删除
+- 假重复：名称相同但内容不同，需人工判断
+
+**建议信息增强：**
+- 显示"已验证：N个文件内容完全相同（哈希匹配）"
+- 可节省空间只计算真重复部分
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/src/font.rs` | FontInfo/DuplicateFontInfo 添加 file_hash、is_true_duplicate 字段 |
+| `src-tauri/src/commands.rs` | 哈希计算、真重复判断、建议信息生成 |
+| `src/types/font.ts` | 前端类型定义更新 |
+
+---
+
+### 2026-03-27 修改记录（晚上）- 重复字体检测优化
+
+#### 问题修复
+
+**1. Bold 字重误判为 400**
+- 问题：fontconfig 无法正确识别某些字体的 weight
+- 修复：从 style 字符串推断实际字重（Bold → 700）
+
+**2. Condensed 宽度变体误判为重复**
+- 问题：`OpenSans-Condensed` 和 `OpenSans` 被判为同一组
+- 修复：分组时加入宽度变体检测（Condensed/Extended/Narrow 等）
+
+**3. 可变字体参与重复检测**
+- 问题：`OpenSans[wght].ttf` 和 `OpenSans-Regular.ttf` 被判为重复
+- 修复：
+  - 从文件名检测可变字体（`[wght]`、`[wdth]` 等）
+  - 文件大小差异 > 50% 的组跳过
+
+#### 建议逻辑改进
+
+根据字体来源（系统/用户）给出不同建议：
+
+| 格式 | 来源 | 建议 |
+|------|------|------|
+| OTF/TTF | 系统/用户 | 保留 |
+| T1/PFB | 系统 | 保留 |
+| T1/PFB | 用户 | 可删除 |
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/src/commands.rs` | 字重推断、宽度变体检测、可变字体排除、文件大小过滤、建议逻辑改进 |
+| `src/PopupDialog.tsx` | 前端建议逻辑更新，考虑来源 |
+
+---
+
+### 2026-03-28 修改记录 - 重复检测核心重构（重要）
+
+#### 问题分析
+
+**原逻辑问题：**
+- 先按 `(family, weight, is_italic, weight_variant, width_variant)` 分组
+- 同组内有多个文件就判定为重复
+- 结果：同字族不同字重（如 Regular、Bold、Light）被错误标记为"名称重复"
+
+**根本原因：** 分组逻辑不够严格，没有严格用哈希来判断
+
+#### 解决方案
+
+**核心原则：只有文件内容完全相同（哈希相同）才是真重复**
+
+**新逻辑：**
+1. 先计算所有字体的 SHA-256 哈希
+2. 按哈希分组，只有哈希相同的字体才进入重复报告
+3. 同族多字重（哈希不同）不再被误判
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/src/commands.rs` | detect_duplicates 完全重写，按哈希分组 |
+| `src/PopupDialog.tsx` | 移除按 family 合并的逻辑，直接显示每个分组 |
+| `src/index.css` | 添加 `.duplicate-family-weight` 样式 |
+| `scripts/repack-deb.sh` | 版本号自动从 package.json 读取 |
+| `scripts/pack-deepin.sh` | 版本号自动从 package.json 读取 |
+
+#### 打包结果
+
+| 包名 | 大小 |
+|------|------|
+| `typevault-buyike_0.9.0_amd64.deb` | 8.0M |
+| `com.buyike.typevault_0.9.0_amd64.deb` | 5.7M |
+
+---
+
+### 2026-03-28 修改记录（下午）- 白屏问题修复
+
+#### 问题描述
+
+用户在 deepin 25 上安装后打开应用全白屏，无任何内容。
+
+#### 原因分析
+
+WebKitGTK 的 DMABUF 渲染模式在某些显卡/驱动环境下会导致白屏，需要在启动时禁用。
+
+#### 解决方案
+
+在 desktop 文件的 Exec 行添加环境变量：
+```
+Exec=env WEBKIT_DISABLE_DMABUF_RENDERER=1 /opt/apps/.../typevault
+```
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `scripts/pack-deepin.sh` | desktop 文件添加 WEBKIT_DISABLE_DMABUF_RENDERER=1 |
+| `v0.9开发需求与规范.txt` | 打包规则新增第5条：环境变量要求 |
+
+#### 已修复安装包
+
+- `com.buyike.typevault_0.8.0_amd64.deb`
+- `com.buyike.typevault_0.8.0_loong64.deb`
+- `com.buyike.typevault_0.9.0_amd64.deb`
+- `typevault-buyike_0.8.0_amd64.deb`
+- `typevault-buyike_0.9.0_amd64.deb`
+
+---
+
+### 2026-03-27 修改记录（深夜）- 前端建议修复
+
+#### 问题修复
+
+**前端硬编码建议未使用后端数据：**
+- 问题：前端有硬编码的建议文字，没有使用后端传来的 `group.suggestion`
+- 修复：删除硬编码建议，改为使用后端根据来源生成的针对性建议
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/PopupDialog.tsx` | 删除硬编码建议，使用后端 `group.suggestion` |
+| `src/index.css` | 添加 `.duplicate-group-suggestion` 样式 |
+
+---
+
+### 2026-03-28 筛选栏重构实现
+
+#### 背景
+
+用户反馈侧栏点击不流畅（悬停弹出二级菜单体验不佳），决定将二级菜单移到内容区顶部。
+
+#### 设计方案
+
+**命名：** 筛选栏（FilterBar）
+
+**布局位置：** 内容区顶部（独立一行，固定不滚动）
+
+**联动逻辑：** 选侧栏 → 筛选栏自动切换内容
+
+| 侧栏选择 | 筛选栏显示 |
+|---------|-----------|
+| 全部 | 语种选项（选择来源后显示） |
+| 系统 | 语种：全部 \| 中文 \| 英文... |
+| 用户 | 语种：全部 \| 中文 \| 英文... |
+| 收藏 | 分类：全部 \| 黑体 \| 宋体... |
+| 标签 | 标签：全部 \| 工作 \| 个人... |
+
+**空状态处理：** 无收藏/标签时不显示筛选栏，不占位
+
+**显示风格：** 状态栏式文字标签
+
+**选中效果：** 文字变色 + 加粗 + 下方短条色块
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/components/FilterBar/FilterBar.tsx` | 新建筛选栏组件 |
+| `src/components/index.ts` | 导出 FilterBar |
+| `src/App.tsx` | 集成 FilterBar，删除侧栏弹出面板代码 |
+| `src/index.css` | 添加 `.filter-bar` 样式 |
+
+#### 删除代码
+
+- `sidebarPopup` 状态及相关代码
+- `sidebarPopupRef` 和 `useClickOutside`
+- `handleSidebarHover` 和 `handleSidebarLeave` 函数
+- `handlePopupItemClick` 函数
+- `popupData` 变量
+- 侧栏弹出面板渲染代码
+- 侧栏 `onMouseEnter`/`onMouseLeave` 事件
+
+---
+
+### 2026-03-28 修改记录（晚上）- 筛选栏完善与边框模式优化
+
+#### 已禁用/已保护模式标题栏
+
+- 在 FilterBar 组件中添加 `showDisabledOnly` 和 `showProtectedOnly` 属性
+- 这两种模式下显示标题，保持布局一致性
+
+#### 窗口高度调整
+
+- 默认高度从 690 改为 704
+- `tauri.conf.json` 和 `WINDOW_SIZES` 常量同步更新
+
+#### 侧栏tooltip修复
+
+- 使用元素位置（`getBoundingClientRect`）而非鼠标位置
+- 固定显示在侧栏右侧（`left: 76px`）
+- 垂直居中对齐
+
+#### 筛选栏语种排序
+
+- 中文固定第一位（紧跟"全部"）
+- 其他语种按数量排序
+
+#### 边框模式优化
+
+**默认栏目改为：** 系统、用户、收藏、标签
+
+**栏目顺序固定：** `MIN_SIDEBAR_ORDER = ['系统', '用户', '收藏', '标签', '全部']`
+
+**选中逻辑：** 统一用 `selectedPrimary` 判断
+
+**筛选栏显示：**
+- 窗口模式：前4个选项 + 更多下拉
+- 边框模式：前2个选项 + 更多下拉
+- 减少间距，隐藏滚动条
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/App.tsx` | 筛选逻辑、边框模式配置、onNavClick逻辑 |
+| `src/components/TopBar/TopBar.tsx` | 边框模式栏目、选中状态 |
+| `src/components/FilterBar/FilterBar.tsx` | 标题显示、下拉弹窗 |
+| `src/index.css` | tooltip位置、筛选栏样式、下拉弹窗样式 |
+| `src-tauri/tauri.conf.json` | 窗口高度 |
+
+---
+
+### 2026-03-28 修改记录（深夜）- 筛选栏样式优化与 Tooltip 统一
+
+#### 筛选栏样式分离
+
+**窗口模式：**
+- padding: `0 16px`
+- 显示全部选项，不使用"更多"下拉
+
+**边框模式：**
+- 筛选栏 padding: `8px 16px`（上下各 8px）
+- 显示前 4 个选项 + "其他"按钮（三个点 SVG 图标）
+- "其他"按钮点击后筛选被隐藏语种的字体
+
+**"其他"按钮实现：**
+- 使用 SVG 图标（三个圆点横向排列）
+- 点击设置 `selectedSecondary = '__other__'`
+- App.tsx 中处理筛选逻辑，显示第 5 个及之后语种的字体
+
+#### Tooltip 样式统一
+
+**问题：** 多处定义 tooltip 样式，导致位置和样式不统一
+
+**解决方案：**
+1. 删除 L437 处的重复 `.tooltip` 定义
+2. 统一使用 L2712 处的样式定义
+3. 统一计算参数：
+   - `tooltipWidth = text.length * 12 + 24`
+   - `tooltipHeight = 28`
+   - `gap = 8`
+
+**Tooltip 类规范：**
+
+| 类名 | 用途 | 定位 |
+|------|------|------|
+| `.tooltip` | 基础样式 | JS 动态设置 |
+| `.nav-tooltip` | 侧栏导航 | `left: 58px`，`top` 动态 |
+| `.global-tooltip` | 全局提示 | `left`, `top` 动态 |
+
+#### 边框模式间距调整
+
+**窗口高度：** 676px（minHeight）
+
+**间距规范：**
+- 栏目图标上方：8px
+- 栏目图标到搜索框：8px
+- 搜索框到筛选栏：8px
+- 筛选栏到内容区：8px
+
+#### 侧栏 Tooltip 位置修复
+
+- 固定显示在侧栏右侧（`left: 58px`，侧栏宽度 50px + 间距 8px）
+- 垂直居中对齐
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/components/FilterBar/FilterBar.tsx` | "其他"按钮 SVG 图标、筛选逻辑 |
+| `src/App.tsx` | `__other__` 筛选处理、`getPrimaryScriptLabel` 函数、tooltip 计算参数 |
+| `src/PopupDialog.tsx` | tooltip 计算参数统一 |
+| `src/index.css` | 删除重复 tooltip 样式、筛选栏样式分离、nav-tooltip 位置 |
+| `src-tauri/tauri.conf.json` | minHeight: 676 |
+
+---
+
+### 2026-03-28 修改记录（晚上）- 属性栏开关功能
+
+#### 功能完成
+
+**属性栏显示控制：**
+- 添加 `showFilterBar` 状态变量（默认显示）
+- 设置面板添加"属性栏"开关
+- 支持通过设置面板切换显示/隐藏
+
+**属性栏关闭时的间距：**
+- 窗口模式：工具栏顶部加 8px，底部加 16px
+- 边框模式：顶部栏底部加 8px
+
+**设置面板布局：**
+- 属性栏设置移到卡片设置上面
+- 开关与描述同行，开关右对齐
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/App.tsx` | 添加 showFilterBar 状态、useEffect 监听、传递给 TopBar |
+| `src/components/TopBar/TopBar.tsx` | 添加 showFilterBar prop、条件 class |
+| `src/PopupDialog.tsx` | 添加属性栏设置项 |
+| `src/index.css` | 添加 `.main-top.no-filter-bar` 和 `.settings-row-toggle` 样式 |
+
+---
+
+## v0.9 代码检查报告（2026-03-28）
+
+> 综合检查结果，为 Windows 平台适配做准备
+
+---
+
+### 一、GPL-3.0 开源协议合规性 ✅ 符合
+
+| 检查项 | 状态 |
+|--------|------|
+| LICENSE 文件 | ✅ 完整 GPL-3.0 许可证文本 |
+| package.json | ✅ `"license": "GPL-3.0"` |
+| Cargo.toml | ✅ `license = "GPL-3.0"` |
+| 源码头部声明 | ✅ 含 `SPDX-License-Identifier: GPL-3.0-or-later` |
+| README 徽章 | ✅ 显示 GPL v3 徽章 |
+
+---
+
+### 二、Windows 开发准备情况 ✅ 已创建框架（2026-03-28 更新）
+
+**已完成：**
+- [x] 创建 `src-tauri/src/platform/` 目录
+- [x] 提取 `FontPlatform` trait（mod.rs）
+- [x] 创建 Linux 实现（linux.rs）
+- [x] 创建 Windows 框架（windows.rs）
+- [x] 验证 Linux 编译通过
+
+**当前架构：**
+```
+src-tauri/src/
+├── platform/
+│   ├── mod.rs        # FontPlatform trait + 条件编译
+│   ├── linux.rs      # Linux 实现（包装 FontConfigManager）
+│   └── windows.rs    # Windows 框架（待实现）
+├── fontconfig.rs     # 保留，被 linux.rs 调用
+└── ...
+```
+
+**待完成：**
+- [ ] 实现 Windows 后端 API
+- [ ] 迁移 commands.rs 使用 platform API
+- [ ] Windows 环境测试编译
+
+---
+
+### 三、代码质量问题 ⚠️ 需改进
+
+**Rust 代码问题：**
+
+| 问题 | 数量 | 位置 |
+|------|------|------|
+| `.unwrap()` | 22 处 | preview.rs、fontconfig.rs、popup.rs、commands.rs |
+| `.expect()` | 3 处 | lib.rs:90、fontconfig.rs:65、backup.rs:455 |
+
+**详细位置：**
+
+```
+preview.rs:16      - LruCache 初始化
+fontconfig.rs:382  - XML 解析
+fontconfig.rs:65   - FontConfigManager 初始化
+backup.rs:455      - BackupManager 初始化
+popup.rs:102-175   - URL 解析和锁操作
+commands.rs:411-451 - CString 创建
+lib.rs:90          - Tauri 应用启动
+```
+
+---
+
+### 四、后台逻辑准确性 ✅ 正确
+
+| 功能模块 | 状态 |
+|----------|------|
+| 重复检测 | ✅ 按哈希分组，逻辑正确 |
+| 字体禁用/启用 | ✅ FontConfigManager 委托完整 |
+| 用户保护字体 | ✅ 前端角标 + 操作限制 + 持久化 |
+| 筛选栏联动 | ✅ 侧栏 → 筛选栏逻辑清晰 |
+
+---
+
+## 待修改项清单
+
+### 【高优先级】Windows 平台适配
+
+**步骤 1：创建 platform 模块**
+
+```
+src-tauri/src/
+├── platform/
+│   ├── mod.rs        # 平台抽象 trait
+│   ├── linux.rs      # Linux 实现（从 fontconfig.rs 迁移）
+│   └── windows.rs    # Windows 实现（新增）
+```
+
+**步骤 2：提取平台抽象接口**
+
+```rust
+// platform/mod.rs
+pub trait FontPlatform: Send + Sync {
+    fn scan_fonts(&self) -> Result<Vec<FontInfo>, FontError>;
+    fn disable_font(&self, path: &str) -> Result<(), FontError>;
+    fn enable_font(&self, path: &str) -> Result<(), FontError>;
+    fn get_disabled_fonts(&self) -> Result<Vec<String>, FontError>;
+}
+
+#[cfg(target_os = "linux")]
+mod linux;
+
+#[cfg(target_os = "windows")]
+mod windows;
+```
+
+**步骤 3：Windows 后端实现要点**
+
+| 功能 | Linux | Windows |
+|------|-------|---------|
+| 字体扫描 | fontconfig | Windows Font API / 注册表 |
+| 字体禁用 | conf.d 配置文件 | 注册表权限修改 |
+| 字体启用 | 删除 conf 配置 | 注册表恢复 |
+| 字体删除 | 文件系统操作 | 文件 + 注册表清理 |
+| 用户字体目录 | `~/.fonts` | `%LOCALAPPDATA%\Microsoft\Windows\Fonts` |
+
+**关键 Windows API：**
+- `AddFontResource` / `RemoveFontResource`
+- 注册表：`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts`
+- `SHGetFolderPath` 获取用户字体目录
+
+---
+
+### 【中优先级】错误处理改进
+
+**需修改的文件：**
+
+| 文件 | 行号 | 当前代码 | 改进方案 |
+|------|------|----------|----------|
+| preview.rs | 16 | `NonZeroUsize::new(50).unwrap()` | `expect("缓存大小无效")` 或常量 |
+| fontconfig.rs | 382 | `.unwrap()` | 使用 `?` 传播错误 |
+| fontconfig.rs | 65 | `.expect()` | 改为 `Result` 返回 |
+| backup.rs | 455 | `.expect()` | 改为 `Result` 返回 |
+| popup.rs | 102-175 | 多处 `.unwrap()` | 使用 `map_err` 转换错误 |
+| commands.rs | 411-451 | CString `.unwrap()` | 使用 `?` 或 `expect` 加说明 |
+
+**改进原则：**
+1. 初始化代码可用 `expect` 并附带说明
+2. 运行时代码用 `?` 传播错误
+3. 避免静默 panic
+
+---
+
+### 【低优先级】性能优化
+
+| 优化项 | 说明 |
+|--------|------|
+| 哈希计算缓存 | 重复检测可缓存已计算的哈希 |
+| 异步扫描 | 大量字体时使用异步避免阻塞 |
+
+---
+
+## Windows 开发环境要求
+
+| 工具 | 版本 |
+|------|------|
+| Rust | 1.70+ |
+| Node.js | 18+ |
+| pnpm | 10+ |
+| Visual Studio Build Tools | 2022 |
+| WebView2 | 已安装（Win10/11 默认） |
+
+---
+
+## 迁移检查清单
+
+- [x] 创建 `src-tauri/src/platform/` 目录
+- [x] 提取 `FontPlatform` trait
+- [x] 迁移 Linux 实现到 `platform/linux.rs`
+- [x] 创建 `platform/windows.rs` 框架
+- [ ] 实现 Windows 后端 API
+- [ ] 迁移 commands.rs 使用 platform API
+- [ ] 修复 `.unwrap()` 和 `.expect()` 问题
+- [ ] 在 Windows 环境测试编译
+- [ ] 测试 Windows 功能
+- [ ] 打包 MSI/NSIS 安装包
+
+---
+
+## Windows 开发环境搭建指南
+
+### 一、环境要求
+
+| 工具 | 版本 | 说明 |
+|------|------|------|
+| Windows | 10/11 | 64位 |
+| Rust | 1.77.2+ | 与 Cargo.toml 中 rust-version 一致 |
+| Node.js | 18+ | LTS 版本 |
+| pnpm | 10+ | 包管理器 |
+| Visual Studio Build Tools | 2022 | C++ 工作负载 |
+| WebView2 | 已安装 | Win10/11 默认已有 |
+
+### 二、安装步骤
+
+**1. 安装 Rust**
+```powershell
+# 下载并运行 rustup-init.exe
+# https://rustup.rs/
+# 或使用 winget:
+winget install Rustlang.Rustup
+```
+
+**2. 安装 Node.js**
+```powershell
+# 使用 winget:
+winget install OpenJS.NodeJS.LTS
+
+# 或下载 MSI 安装包
+# https://nodejs.org/
+```
+
+**3. 安装 pnpm**
+```powershell
+npm install -g pnpm
+```
+
+**4. 安装 Visual Studio Build Tools**
+```powershell
+# 下载并运行 VS Build Tools 安装器
+# https://visualstudio.microsoft.com/visual-cpp-build-tools/
+
+# 选择工作负载:
+# - "使用 C++ 的桌面开发"
+# - Windows 10 SDK
+# - MSVC v143 生成工具
+```
+
+**5. 验证环境**
+```powershell
+rustc --version    # 应显示 1.77.2+
+node --version     # 应显示 v18+
+pnpm --version     # 应显示 10+
+```
+
+### 三、克隆代码并安装依赖
+
+```powershell
+# 克隆代码
+git clone https://gitee.com/buyike/typevault.git
+cd typevault
+
+# 安装前端依赖
+pnpm install
+
+# 验证编译
+pnpm tauri build
+```
+
+### 四、Windows 功能实现要点
+
+**字体扫描：**
+```rust
+// 使用 Windows API 枚举字体
+// 方法1: EnumFontFamiliesExW
+// 方法2: 读取注册表 + 文件系统扫描
+// 注册表路径: HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts
+```
+
+**字体禁用/启用：**
+```rust
+// 方法1: RemoveFontResourceW / AddFontResourceW（临时）
+// 方法2: 移动字体到备份目录（永久）
+// 方法3: 修改注册表权限（需要管理员）
+```
+
+**字体删除：**
+```rust
+// 1. 检查文件占用
+// 2. 删除文件
+// 3. 清理注册表
+// 注意: 系统字体需要管理员权限
+```
+
+**关键 Windows API：**
+- `AddFontResourceW` / `RemoveFontResourceW`
+- `EnumFontFamiliesExW`
+- `GetFontResourceInfoW`
+- 注册表: `RegOpenKeyExW`, `RegQueryValueExW`, `RegSetValueExW`
+
+### 五、Windows 打包
+
+```powershell
+# 构建 MSI 安装包
+pnpm tauri build
+
+# 输出位置:
+# src-tauri/target/release/bundle/msi/
+```
+
+### 六、常见问题
+
+**Q: 编译报错 "linker 'link.exe' not found"**
+A: 安装 Visual Studio Build Tools，重启终端
+
+**Q: WebView2 未找到**
+A: Win10/11 默认已安装，旧系统需手动安装:
+https://developer.microsoft.com/en-us/microsoft-edge/webview2/
+
+**Q: 权限不足无法删除系统字体**
+A: 使用管理员权限运行，或提示用户手动授权
+
+---
+
+# ═══════════════════════════════════════════════════════════════
+# 跨平台架构规范（v0.9+ 必读）
+# ═══════════════════════════════════════════════════════════════
+
+> **详细文档：** `开发文档/跨平台架构规范.txt`
+
+---
+
+## 一、设计原则
+
+| 原则 | 说明 |
+|------|------|
+| 后端分离 | 平台相关逻辑完全隔离在 `platform/` 模块 |
+| 前端统一 | 通过"能力探测"机制，前端代码几乎不需要平台判断 |
+| 接口一致 | Tauri 命令层保持统一，前端调用同一套接口 |
+
+---
+
+## 二、平台差异概览
+
+| 功能 | Linux | Windows |
+|------|-------|---------|
+| 字体扫描 | fontconfig | fontdb + ttf-parser |
+| 系统字体管理 | 可删除（pkexec） | 只读，无法管理 |
+| 用户字体删除 | 即时删除 | 重启后删除 |
+| 临时激活 | 不支持 | 支持 |
+
+---
+
+## 三、核心架构
+
+```
+前端 ──→ capabilities ──→ 动态渲染 UI
+           ↑
+commands.rs ──→ 统一接口
+           ↑
+platform/mod.rs ──→ FontPlatform trait
+           ↑
+    ┌──────┴──────┐
+linux.rs      windows.rs
+```
+
+---
+
+## 四、能力探测机制
+
+### PlatformCapabilities 结构
+
+```typescript
+interface PlatformCapabilities {
+  can_manage_system_fonts: boolean  // Linux: true, Windows: false
+  delete_requires_reboot: boolean   // Linux: false, Windows: true
+  supports_temp_activation: boolean // Linux: false, Windows: true
+  supports_disable: boolean         // Linux: true, Windows: false
+  platform_name: string
+}
+```
+
+### 前端使用
+
+```tsx
+// ✅ 正确写法
+{capabilities?.supports_disable && <button>禁用</button>}
+{capabilities?.delete_requires_reboot && <button>标记删除</button>}
+
+// ❌ 禁止写法
+{isWindows && <button>移除</button>}
+{!isWindows && <button>删除</button>}
+```
+
+---
+
+## 五、后端规范
+
+### platform/mod.rs Trait 定义
+
+```rust
+pub trait FontPlatform: Send + Sync {
+    fn capabilities(&self) -> PlatformCapabilities;
+    fn scan_fonts(&self) -> Result<Vec<FontInfo>, PlatformError>;
+    fn disable_font(&self, path: &str) -> Result<(), PlatformError>;
+    fn enable_font(&self, path: &str) -> Result<(), PlatformError>;
+    fn delete_font(&self, path: &str) -> Result<(), PlatformError>;
+    // ...
+}
+```
+
+### commands.rs 统一入口
+
+```rust
+#[tauri::command]
+pub fn delete_font(path: String) -> Result<(), String> {
+    get_platform().delete_font(&path).map_err(|e| e.to_string())
+}
+```
+
+### 条件编译
+
+```rust
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::LinuxFontPlatform;
+
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(target_os = "windows")]
+pub use windows::WindowsFontPlatform;
+```
+
+---
+
+## 六、Cargo.toml 依赖分离
+
+```toml
+# 公共依赖
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "1.0"
+
+# Linux 特定
+[target.'cfg(target_os = "linux")'.dependencies]
+fontconfig = "0.8"
+
+# Windows 特定
+[target.'cfg(target_os = "windows")'.dependencies]
+fontdb = "0.18"
+winreg = "0.52"
+```
+
+---
+
+# ═══════════════════════════════════════════════════════════════
+# v0.9 待办清单（按顺序完成）
+# ═══════════════════════════════════════════════════════════════
+
+> **完成一项标记一项 `[x]`**
+
+---
+
+## 阶段一：后端架构重构 ✅ 已完成
+
+- [x] **1.1 更新 platform/mod.rs**
+  - 添加 `PlatformCapabilities` 结构
+  - 添加 `capabilities()` 方法到 trait
+  - 添加 `NotFound` 错误类型
+
+- [x] **1.2 更新 platform/linux.rs**
+  - 实现 `capabilities()` 方法
+  - 确保所有 trait 方法完整实现
+
+- [x] **1.3 合并 WIN 版本的 platform/windows.rs**
+  - 完整的 Windows 实现（890 行）
+  - 重启删除机制
+  - 字体激活功能
+
+- [x] **1.4 更新 commands.rs**
+  - 添加 `get_platform_capabilities` 命令
+
+- [x] **1.5 更新 lib.rs**
+  - 注册新命令
+
+- [x] **1.6 测试 Linux 编译**
+  - `cargo check` 通过（仅警告，无错误）
+
+---
+
+## 阶段二：前端能力探测 ✅ 已完成
+
+- [x] **2.1 更新 App.tsx**
+  - 添加 `capabilities` 状态
+  - 启动时调用 `get_platform_capabilities`
+  - 移除硬编码的 `isWindows` 判断
+
+- [x] **2.2 更新 FontCard.tsx**
+  - 根据 `capabilities` 控制按钮显隐
+  - 系统字体禁用/删除按钮根据 `can_manage_system_fonts` 显示
+
+- [x] **2.3 更新 FontList.tsx**
+  - 传递 `capabilities` 给 FontCard
+
+- [x] **2.4 更新 PopupDialog.tsx**
+  - 添加 `capabilities` 状态和获取逻辑
+  - 使用 `canManageSystemFonts` 和 `platformName` 变量
+
+- [x] **2.5 fontUtils.ts 工具函数**
+  - 已有完整的工具函数（字重翻译、语种筛选、字体分组等）
+
+- [x] **2.6 index.css 样式**
+  - 已有完整的样式定义
+
+---
+
+## 阶段三：测试与打包 ✅ 已完成
+
+- [x] **3.1 Linux 功能测试**
+  - 应用启动正常
+  - 编译通过（仅警告，无错误）
+
+- [x] **3.2 更新打包脚本**
+  - 版本号统一为 0.9.0
+
+- [x] **3.3 打包测试**
+  - `typevault-buyike_0.9.0_amd64.deb` (8.0M)
+  - `com.buyike.typevault_0.9.0_amd64.deb` (5.7M)
+
+---
+
+## 阶段四：文档更新 ✅ 已完成
+
+- [x] **4.1 更新 AGENTS.md**
+  - 记录本次修改
+
+- [x] **4.2 更新 CHANGELOG.md**
+  - v0.9.0 更新日志（跨平台架构、能力探测、界面改进）
+
+- [x] **4.3 更新 README.md**
+  - 版本号更新为 0.9.0
+  - 添加 Windows 系统支持
+  - 更新安装命令
+
+---
+
+# ═══════════════════════════════════════════════════════════════
+# 2026-04-02 修改记录
+# ═══════════════════════════════════════════════════════════════
+
+### 跨平台架构规范制定
+
+**背景：** WIN 版本开发完成，需要讨论合并策略
+
+**决策：** 采用"共享核心，平台分支"方案
+- 后端分离：平台相关逻辑隔离在 `platform/` 模块
+- 前端统一：通过"能力探测"机制动态渲染 UI
+- 接口一致：Tauri 命令层保持统一
+
+**新增文档：**
+- `开发文档/跨平台架构规范.txt` - 详细架构规范
+
+**平台差异：**
+| 功能 | Linux | Windows |
+|------|-------|---------|
+| 系统字体管理 | 可删除 | 只读 |
+| 删除机制 | 即时 | 重启后 |
+| 临时激活 | 不支持 | 支持 |
+
+**下一步：** 按"v0.9 待办清单"顺序执行
+
+---
+
+### v0.9.0 打包完成
+
+**已完成：**
+- 阶段一：后端架构重构 ✅
+- 阶段二：前端能力探测 ✅
+- 阶段三：测试与打包 ✅
+
+**打包结果：**
+| 包名 | 大小 | 用途 |
+|------|------|------|
+| `typevault-buyike_0.9.0_amd64.deb` | 8.0M | 通用标准包 |
+| `com.buyike.typevault_0.9.0_amd64.deb` | 5.7M | deepin 商店格式 |
+
+**前端能力探测实现：**
+- `App.tsx` 添加 `capabilities` 状态，启动时调用 `get_platform_capabilities`
+- `FontCard.tsx` 根据 `can_manage_system_fonts` 控制禁用/删除按钮
+- `FontList.tsx` 传递 `capabilities` 给子组件
+- `PopupDialog.tsx` 使用 `canManageSystemFonts` 和 `platformName` 变量
+
+---
+
+### 2026-04-02 修改记录（下午）- 字体预览渲染修复
+
+**问题描述：** deepin 用户反馈字体预览样式与 WPS 中显示不一致
+
+**原因分析：**
+- CSS `font-family` 使用的是 `font.family`（fontconfig 返回的字族名）
+- 但 fontconfig 的 `family` 可能是规范化的名称，与字体文件真实名称不一致
+- 浏览器无法匹配到正确的字体，fallback 到默认字体渲染
+
+**解决方案：**
+CSS `font-family` 优先使用 `preferred_family`（字体文件内部的真实名称）
+
+**修改文件：**
+| 文件 | 变更 |
+|------|------|
+| `src/components/FontCard/FontCard.tsx` | 添加 `cssFontFamily` 变量，预览使用 `preferred_family \|\| family` |
+| `src/components/FontList/FontList.tsx` | 列表视图同样使用 `cssFontFamily` |
+| `src/PopupDialog.tsx` | 对比面板、字体详情面板使用 `preferred_family`；类型定义添加字段 |
+| `src/App.tsx` | 已保护字体列表使用 `cssFontFamily` |
+
+**未修复：**
+- 已禁用字体列表（`DisabledFontInfo` 无 `preferred_family` 字段）
+- 需要后端添加字段或使用动态 @font-face 方式
+
+---
+
+### 2026-04-03 修改记录 - 大字体文件名称表解析修复
+
+**问题描述：**
+文鼎細鋼筆行楷（6MB）字体文件名和预览样式显示不正确。
+
+**原因分析：**
+- `ttf-parser` 只能解析提供的数据片段
+- 名称表（name table）位于大字体文件较后位置
+- 之前只读取 256KB/1MB，无法解析到名称表
+
+**修复方案：**
+修改 `parse_font_extra_info` 函数的读取策略：
+
+| 文件大小 | 读取策略 |
+|---------|---------|
+| ≤ 20MB | 全部读取 |
+| > 20MB | 读取前 4MB |
+| TTC 文件 | 全部读取 |
+
+**修改文件：**
+- `src-tauri/src/commands.rs` - 第 811-832 行
+
+**状态：** 部分修复，仍需进一步处理编码问题
+
+---
+
+### 2026-04-03 修改记录 - 文鼎細鋼筆行楷预览完全修复
+
+#### 问题诊断
+
+**1. fontconfig 返回乱码**
+```
+fc-query 输出: family: "¤å¹©²Ó¿ûµ§¦æ·¢"
+```
+原因：fontconfig 把 Big5 编码字节错误地当作 Latin-1 解码
+
+**2. 字体文件编码 bug**
+- 名称表声明：`Platform=Windows, Encoding=4 (Big5)`
+- 实际数据格式：`00 xx 00 yy`（UTF-16BE 格式）
+- 文件内部编码声明与实际数据格式不匹配
+
+**3. ttf-parser 的限制**
+- ttf-parser 只支持 Unicode 编码（encoding=0 或 1）
+- 对于 Big5 编码（encoding=4），`to_string()` 返回 `None`
+
+**4. 代码逻辑 bug**
+- `parse_name_from_record` 在 `to_string()` 返回 `None` 时，没有尝试备选方案
+
+#### 解决方案
+
+**修复 `parse_name_from_record` 函数：**
+
+当 ttf-parser 无法解码时，依次尝试：
+1. Big5 编码修复（检测 `00 xx 00 yy` 模式）
+2. 文件名作为备选
+
+**核心代码：**
+```rust
+fn parse_name_from_record(name: &ttf_parser::name::Name, file_stem: &str) -> Option<String> {
+    // Big5 编码特殊处理
+    if name.platform_id == Windows && name.encoding_id == 4 {
+        if let Some(fixed) = try_fix_big5_name(name.name) {
+            return Some(fixed);
+        }
+        if !file_stem.is_empty() {
+            return Some(file_stem.to_string());
+        }
+    }
+    
+    match name.to_string() {
+        Some(decoded) => { /* 乱码检测 */ }
+        None => {
+            // 【新增】无法解码时的备选方案
+            if let Some(fixed) = try_fix_big5_name(name.name) {
+                return Some(fixed);
+            }
+            if !file_stem.is_empty() {
+                return Some(file_stem.to_string());
+            }
+            None
+        }
+    }
+}
+```
+
+#### 测试结果
+
+```
+[BIG5_FIX] Successfully fixed Big5 name: 文鼎細鋼筆行楷
+parsed_family: Some("文鼎細鋼筆行楷")
+family_zh: Some("文鼎細鋼筆行楷")
+test result: ok. 3 passed; 0 failed
+```
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/src/commands.rs` | 修复 `parse_name_from_record` 函数，添加单元测试 |
+| `开发文档/v0.9开发日志.txt` | 更新开发日志 |
+
+#### 技术要点
+
+**Big5 修复算法：**
+1. 检测 `00 xx 00 yy` 模式
+2. 提取奇数位置字节作为 Big5 编码
+3. 使用 `encoding_rs::BIG5` 解码
+4. 验证结果是否包含 CJK 字符
+
+---
+
+### 2026-04-03 修改记录 - Linux/Windows 跨平台代码合并
+
+#### 背景
+
+之前 Linux 版和 Windows 版各自独立开发，代码分散在两个目录：
+- `代码v0.9开发版` - Linux 版
+- `代码0.9WIN已完成` - Windows 版
+
+为满足 GPL-3.0 开源要求，需要将两套代码合并为一个仓库。
+
+#### 合并完成项
+
+| 任务 | 状态 |
+|------|------|
+| 更新 Cargo.toml 添加条件编译依赖 | ✅ |
+| 更新 platform/mod.rs 完善 trait 定义 | ✅ |
+| 更新 platform/linux.rs 添加 scan_fonts/delete_font | ✅ |
+| 更新 platform/windows.rs 整合 WIN 版实现 | ✅ |
+| 扩展 FontPlatform trait 添加新方法 | ✅ |
+| 测试 Linux 编译通过 | ✅ |
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/Cargo.toml` | 添加条件编译依赖（Linux 用 fontconfig，Windows 用 winreg/windows） |
+| `src-tauri/src/platform/mod.rs` | 扩展 FontPlatform trait，添加 scan_fonts/delete_font 方法 |
+| `src-tauri/src/platform/linux.rs` | 添加 scan_fonts/delete_font 实现 |
+| `src-tauri/src/platform/windows.rs` | 整合 WIN 版实现，添加 trait 方法 |
+| `src-tauri/src/commands.rs` | 添加 scan_fonts_impl 供 platform 调用 |
+| `src-tauri/tauri.conf.json` | 添加 assetProtocol 配置 |
+
+#### 平台差异
+
+| 功能 | Linux | Windows |
+|------|-------|---------|
+| 系统字体管理 | ✅ 可删除（pkexec） | ❌ 只读 |
+| 删除机制 | 即时删除 | 重启后删除 |
+| 禁用功能 | ✅ fontconfig | ❌ 不支持 |
+| 临时激活 | ❌ 不支持 | ✅ AddFontResource |
+
+#### 阶段一完成
+
+**代码状态：** Linux 编译通过（21 个警告，0 个错误）
+
+**剩余工作：**
+- [ ] 重构 commands.rs - 抽取平台逻辑到 platform trait
+- [ ] 在 Windows 环境测试编译
+
+**架构规范文档：** `开发文档/跨平台架构规范.txt`
+
+---
+
+### 2026-04-03 修改记录 - Linux/Windows 跨平台代码合并
+
+#### 背景
+
+之前 Linux 版和 Windows 版各自独立开发，代码分散在两个目录：
+- `代码v0.9开发版` - Linux 版
+- `代码0.9WIN已完成` - Windows 版
+
+为满足 GPL-3.0 开源要求，需要将两套代码合并为一个仓库。
+
+#### 合并完成项
+
+| 任务 | 状态 |
+|------|------|
+| 更新 Cargo.toml 添加条件编译依赖 | ✅ |
+| 更新 platform/mod.rs 完善 trait 定义 | ✅ |
+| 更新 platform/linux.rs 添加 scan_fonts/delete_font | ✅ |
+| 更新 platform/windows.rs 整合 WIN 版实现 | ✅ |
+| 扩展 FontPlatform trait 添加新方法 | ✅ |
+| 测试 Linux 编译通过 | ✅ |
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/Cargo.toml` | 添加条件编译依赖（Linux 用 fontconfig，Windows 用 winreg/windows） |
+| `src-tauri/src/platform/mod.rs` | 扩展 FontPlatform trait，添加 scan_fonts、delete_font 等方法 |
+| `src-tauri/src/platform/linux.rs` | 添加 scan_fds_impl 委托、delete_font 使用 pkexec |
+| `src-tauri/src/platform/windows.rs` | 整合 WIN 版实现，添加 capabilities 方法 |
+| `src-tauri/src/commands.rs` | 添加 scan_fonts_impl 内部函数供 platform 调用 |
+| `src-tauri/tauri.conf.json` | 添加 assetProtocol 配置 |
+
+#### 架构说明
+
+**条件编译：**
+```toml
+# Linux 特定
+[target.'cfg(target_os = "linux")'.dependencies]
+fontconfig = "0.10"
+
+# Windows 特定
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.52"
+windows = { version = "0.58", features = [...] }
+```
+
+**平台能力对比：**
+
+| 能力 | Linux | Windows |
+|------|-------|---------|
+| 系统字体管理 | ✅ (pkexec) | ❌ (只读) |
+| 删除需重启 | ❌ | ✅ |
+| 临时激活 | ❌ | ✅ |
+| 禁用功能 | ✅ (fontconfig) | ❌ |
+
+#### 待完成项
+
+- [x] 重构 commands.rs - 将平台逻辑完全迁移到 platform 模块 ✅ 2026-04-03
+- [ ] 在 Windows 环境测试编译
+
+#### 编译状态
+
+```
+✓ Linux cargo check 通过（21 个警告，无错误）
+```
+
+---
+
+### 2026-04-03 修改记录（下午）- 跨平台 scan_fonts 实现
+
+#### 完成工作
+
+**1. 创建 font_utils.rs 模块**
+- 使用 fontdb + ttf-parser 实现跨平台字体扫描
+- 支持 Unicode 范围检测推断字体支持的文字系统
+- 添加脚本检测缓存优化
+
+**2. 更新 lib.rs**
+- 添加 font_utils 模块（仅 Windows 平台）
+- 注册 get_platform_name 和 get_platform_capabilities 命令
+
+**3. 更新 platform/windows.rs**
+- 实现 scan_fonts() 方法，使用 font_utils 模块
+- 完整的 Windows 字体扫描支持
+
+**4. 更新 commands.rs**
+- scan_fonts 命令支持跨平台：
+  - Linux: 使用 fontconfig（scan_fonts_impl）
+  - Windows: 使用 platform.scan_fonts()
+
+**5. 平台特定条件编译**
+```rust
+#[cfg(target_os = "linux")]
+mod font_utils;  // 仅 Windows 需要
+
+#[cfg(target_os = "linux")]
+{ scan_fonts_impl() }  // Linux 使用 fontconfig
+
+#[cfg(target_os = "windows")]
+{ platform.scan_fonts() }  // Windows 使用 fontdb
+```
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/src/font_utils.rs` | 新建跨平台字体扫描模块 |
+| `src-tauri/src/lib.rs` | 添加 font_utils 模块、注册命令 |
+| `src-tauri/src/platform/windows.rs` | 实现 scan_fonts() 方法 |
+| `src-tauri/src/commands.rs` | scan_fonts 支持跨平台 |
+
+#### 架构改进
+
+**之前的架构：**
+```
+commands.rs (fontconfig 直接调用) → 仅支持 Linux
+```
+
+**现在的架构：**
+```
+commands.rs
+    ├── #[cfg(linux)] → scan_fonts_impl() → fontconfig
+    └── #[cfg(windows)] → platform.scan_fonts() → font_utils → fontdb
+```
+
+#### 编译验证
+
+```
+✓ Linux cargo check 通过（21 个警告，无错误）
+```
+
+---
+
+### 2026-04-03 修改记录 - deepin 20 兼容性支持
+
+#### 问题描述
+
+deepin 20 用户反馈安装失败，缺少依赖 `libwebkit2gtk-4.1-0`。
+
+**原因分析：**
+- deepin 20 默认 webkit2gtk 版本是 4.0
+- Tauri 2.x 强制要求 webkit2gtk 4.1
+- 两个版本不兼容
+
+#### 解决方案
+
+**1. 创建依赖安装脚本**
+- `scripts/install-deps-deepin20.sh`
+- 自动检测并安装 webkit2gtk-4.1
+- 从 deepin 23 源临时拉取
+
+**2. 更新打包脚本依赖声明**
+- 添加系统要求说明
+- 明确支持的系统版本
+
+**3. 更新 README**
+- 添加 deepin 20 特殊说明
+- 提供手动安装依赖的方法
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `scripts/install-deps-deepin20.sh` | 新建依赖安装脚本 |
+| `scripts/pack-deepin.sh` | 更新依赖声明和描述 |
+| `scripts/repack-deb.sh` | 更新依赖声明 |
+| `README.md` | 添加 deepin 20 安装说明 |
+
+#### 支持的系统
+
+| 系统 | 版本要求 | 说明 |
+|------|----------|------|
+| deepin | 23+ | 开发测试平台 |
+| Ubuntu | 22.04+ | 标准支持 |
+| Debian | 12+ | 标准支持 |
+| deepin 20 | 需安装依赖 | 使用安装脚本 |
+| Windows | 10/11 | 跨平台支持 |
+

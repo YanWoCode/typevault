@@ -32,6 +32,7 @@ export interface FontInfo {
   version: string | null
   category: FontCategory
   core_type: CoreType | null
+  file_hash: string | null  // 文件内容哈希（SHA-256）
   file_name?: string
   tags?: string[]
 }
@@ -78,6 +79,8 @@ export interface DuplicateFont {
   file_size: number
   postscript_name: string | null
   format: string
+  file_hash: string | null  // 文件内容哈希（SHA-256）
+  is_true_duplicate: boolean  // 是否为真重复（哈希匹配）
 }
 
 // 重复字体组
@@ -125,3 +128,17 @@ export type FontTagsMap = Record<string, string[]>
 
 // 用户授权标记
 export type UserLicenseMap = Record<string, string>
+
+// 平台能力描述（供前端动态渲染 UI）
+export interface PlatformCapabilities {
+  /** 是否可以管理系统字体（Linux: true, Windows: false） */
+  can_manage_system_fonts: boolean
+  /** 删除是否需要重启（Linux: false, Windows: true） */
+  delete_requires_reboot: boolean
+  /** 是否支持临时激活（Linux: false, Windows: true） */
+  supports_temp_activation: boolean
+  /** 是否支持禁用功能（Linux: true, Windows: false） */
+  supports_disable: boolean
+  /** 平台名称 */
+  platform_name: string
+}

@@ -153,12 +153,12 @@ export function usePopupPosition(options: UsePopupPositionOptions): UsePopupPosi
     }
   }, [enabled, calculate, popupRef])
 
-  // 当鼠标位置或锚点元素变化时重新计算
+  // 当鼠标位置变化时重新计算
   useEffect(() => {
     if (enabled) {
       calculate()
     }
-  }, [enabled, calculate, cursorPosition?.x, cursorPosition?.y, anchorRef?.current])
+  }, [enabled, calculate, cursorPosition?.x, cursorPosition?.y])
 
   return result
 }

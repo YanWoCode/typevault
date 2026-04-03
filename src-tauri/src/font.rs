@@ -73,6 +73,8 @@ pub struct FontInfo {
     pub category: FontCategory,
     /// 核心字体细分类型（仅当 category == SystemCore 时有值）
     pub core_type: Option<CoreType>,
+    /// 文件内容哈希（SHA-256，用于重复检测）
+    pub file_hash: Option<String>,
 }
 
 /// 核心字体精确匹配规则
@@ -422,6 +424,10 @@ pub struct DuplicateFontInfo {
     pub postscript_name: Option<String>,
     /// 字体格式（OTF, TTF, T1, PFB等）
     pub format: String,
+    /// 文件内容哈希（SHA-256）
+    pub file_hash: Option<String>,
+    /// 是否为真重复（哈希相同）
+    pub is_true_duplicate: bool,
 }
 
 /// 分类重复字体报告
@@ -519,4 +525,19 @@ pub struct CoreFontStats {
     pub total_count: usize,
     /// 当前核心字体总大小
     pub total_size: u64,
+}
+
+/// 已禁用字体信息（用于前端展示）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DisabledFontInfo {
+    /// 字体路径
+    pub path: String,
+    /// 字体家族名
+    pub family: String,
+    /// 中文名称
+    pub family_zh: Option<String>,
+    /// 字体样式
+    pub style: String,
+    /// 是否为系统字体
+    pub is_system: bool,
 }

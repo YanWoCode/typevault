@@ -9,6 +9,11 @@ mod preview;
 mod backup;
 mod app_fonts;
 mod popup;
+pub mod platform;
+
+// 跨平台字体扫描工具（使用 fontdb + ttf-parser）
+#[cfg(target_os = "windows")]
+mod font_utils;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -76,6 +81,8 @@ pub fn run() {
             commands::export_font,
             commands::check_first_run,
             commands::mark_disclaimer_agreed,
+            commands::get_platform_name,
+            commands::get_platform_capabilities,
             popup::create_popup_window,
             popup::close_popup_window,
             popup::send_popup_data,

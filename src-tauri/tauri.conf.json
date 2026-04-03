@@ -23,11 +23,16 @@
         "fullscreen": false,
         "decorations": false,
         "center": false,
-        "backgroundColor": "#fafafa"
+        "backgroundColor": "#fafafa",
+        "devtools": true
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self'"
+      "csp": "default-src 'self'; img-src 'self' data: blob: asset: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data: asset:; connect-src 'self'",
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$HOME/**", "$RESOURCE/**", "/usr/**", "/home/**"]
+      }
     }
   },
   "bundle": {

@@ -45,18 +45,6 @@ function isDarkMode(): boolean {
 }
 
 /**
- * 获取主窗口是否置顶
- */
-async function getMainWindowAlwaysOnTop(): Promise<boolean> {
-  try {
-    const mainWindow = getCurrentWindow()
-    return await mainWindow.isAlwaysOnTop()
-  } catch {
-    return false
-  }
-}
-
-/**
  * 创建弹出窗口
  */
 export async function createPopupWindow(config: PopupConfig): Promise<void> {
@@ -298,6 +286,7 @@ export interface SettingsData {
   fontSize: number
   deleteEnabled: boolean
   minSidebarItems: string[]
+  showFilterBar: boolean
 }
 
 /**

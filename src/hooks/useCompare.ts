@@ -22,8 +22,8 @@ interface FontInfoLike {
   family_zh?: string | null
   style?: string
   weight?: number
+  is_italic?: boolean
   variants?: FontInfoLike[]
-  [key: string]: any
 }
 
 export function useCompare() {

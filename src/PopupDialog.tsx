@@ -18,6 +18,7 @@ import { PinIcon, CloseIcon } from './components/ui/Icons'
 import { getWeightName } from './utils/fontUtils'
 import { WeightDropdown } from './components/common'
 import type { WeightOption } from './components/common'
+import type { PlatformCapabilities } from './types/font'
 
 // 折叠图标
 function ChevronIcon({ expanded }: { expanded: boolean }) {
@@ -58,6 +59,19 @@ function PopupContainer({ title, children }: { title: string; children: React.Re
 
 // 帮助内容
 function HelpContent() {
+  // 平台能力探测
+  const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null)
+  
+  useEffect(() => {
+    invoke<PlatformCapabilities>('get_platform_capabilities')
+      .then(setCapabilities)
+      .catch(console.error)
+  }, [])
+  
+  // 根据能力判断
+  const canManageSystemFonts = capabilities?.can_manage_system_fonts ?? true
+  const platformName = capabilities?.platform_name ?? 'Unknown'
+  
   return (
     <div className="help-sections">
       <div className="help-section">
@@ -149,7 +163,7 @@ function HelpContent() {
           <thead><tr><th>分类</th><th>说明</th><th>操作权限</th></tr></thead>
           <tbody>
             <tr><td>核心字体</td><td>系统运行必需的最小字体集，系统自动识别</td><td>自动受保护</td></tr>
-            <tr><td>系统字体</td><td>系统安装的字体</td><td>可禁用</td></tr>
+            <tr><td>系统字体</td><td>系统安装的字体</td><td>{canManageSystemFonts ? '可禁用' : '无法删除'}</td></tr>
             <tr><td>用户字体</td><td>用户自行安装的字体</td><td>自由管理</td></tr>
             <tr><td>受保护字体</td><td>用户手动标记的字体（右键菜单设置）</td><td>不可删除</td></tr>
             <tr><td>重复字体</td><td>检测到的重复字体文件</td><td>可删除重复项</td></tr>
@@ -169,7 +183,7 @@ function HelpContent() {
             <tr><td>删除</td><td>字体文件被删除，删除前自动备份</td><td>从备份目录手动恢复</td></tr>
           </tbody>
         </table>
-        <div className="help-note">备份位置：删除的字体文件会自动备份到 ~/.typevault/backup/</div>
+        <div className="help-note">备份位置：删除的字体文件会自动备份到 {platformName.includes('Windows') ? '...\\TypeVault\\backup\\' : '~/.typevault/backup/'}</div>
       </div>
     </div>
   )
@@ -213,7 +227,7 @@ function AboutContent() {
       <div className="about-section">
         <div className="about-section-title">隐私承诺</div>
         <div className="about-section-desc">
-          TypeVault 是一款本地字体管理软件。不收集、不上传任何字体文件、系统信息或个人数据，所有操作均在本地完成。
+          字匣 是一款本地字体管理软件。不收集、不上传任何字体文件、系统信息或个人数据，所有操作均在本地完成。
         </div>
       </div>
       
@@ -229,15 +243,19 @@ function AboutContent() {
             </tr>
             <tr>
               <td><strong>按原样提供</strong></td>
-              <td>不提供任何形式的担保</td>
+              <td>不提供任何形式的明示或暗示担保</td>
             </tr>
             <tr>
               <td><strong>责任自负</strong></td>
-              <td>操作前请自行备份，因使用导致的损失开发者不承担责任</td>
+              <td>操作前请自行备份重要数据，因使用导致的损失开发者不承担责任</td>
             </tr>
             <tr>
               <td><strong>备份提醒</strong></td>
-              <td>内置自动备份，但不能保证100%恢复成功</td>
+              <td>内置自动备份，但不保证100%恢复成功</td>
+            </tr>
+            <tr>
+              <td><strong>免费声明</strong></td>
+              <td>本软件完全免费，任何收费行为均为第三方冒充，请勿上当</td>
             </tr>
           </tbody>
         </table>
@@ -611,10 +629,7 @@ function StatsContent() {
                 <span className="category-count">{duplicateReport.format_duplicates.length}组</span>
                 <ChevronIcon expanded={!collapsedCategories.has('format')} />
               </div>
-              <div className="category-explanation">同一字体以不同格式存在。</div>
-              <div className="category-suggestion">
-                <strong>建议：</strong>OTF/TTF保留用于日常显示。T1/PFB为系统打印功能依赖，已强制保护不可删除。
-              </div>
+              <div className="category-explanation">同一字体以不同格式存在（如OTF与T1/PFB）。</div>
               {!collapsedCategories.has('format') && renderDuplicateGroups(duplicateReport.format_duplicates, 'format')}
             </div>
           )}
@@ -628,9 +643,6 @@ function StatsContent() {
                 <ChevronIcon expanded={!collapsedCategories.has('version')} />
               </div>
               <div className="category-explanation">同一字体存在多个版本。</div>
-              <div className="category-suggestion">
-                <strong>建议：</strong>保留版本号较新的，手动删除旧版本。
-              </div>
               {!collapsedCategories.has('version') && renderDuplicateGroups(duplicateReport.version_duplicates, 'version')}
             </div>
           )}
@@ -644,9 +656,6 @@ function StatsContent() {
                 <ChevronIcon expanded={!collapsedCategories.has('path')} />
               </div>
               <div className="category-explanation">同一字体在多处安装。</div>
-              <div className="category-suggestion">
-                <strong>建议：</strong>保留一份（优先系统目录），手动删除其他副本。
-              </div>
               {!collapsedCategories.has('path') && renderDuplicateGroups(duplicateReport.path_duplicates, 'path')}
             </div>
           )}
@@ -660,9 +669,6 @@ function StatsContent() {
                 <ChevronIcon expanded={!collapsedCategories.has('name')} />
               </div>
               <div className="category-explanation">不同文件使用了相同名称。</div>
-              <div className="category-suggestion">
-                <strong>建议：</strong>需人工判断是否真正重复，展开查看详情。
-              </div>
               {!collapsedCategories.has('name') && renderDuplicateGroups(duplicateReport.name_duplicates, 'name')}
             </div>
           )}
@@ -693,14 +699,6 @@ function renderDuplicateGroups(
   }>,
   categoryType: string
 ) {
-  // 按 family 分组
-  const familyGroups = new Map<string, typeof groups>()
-  groups.forEach(group => {
-    const existing = familyGroups.get(group.family) || []
-    existing.push(group)
-    familyGroups.set(group.family, existing)
-  })
-  
   // 根据类型确定第三列显示什么
   const getThirdColumnHeader = () => {
     switch (categoryType) {
@@ -720,102 +718,103 @@ function renderDuplicateGroups(
     }
   }
   
-  // 根据格式和重复类型生成建议
-  const getFormatSuggestion = (format: string) => {
+  // 根据格式、重复类型和来源生成建议
+  // 注意：现在后端只返回哈希相同的真重复，所以这些都是可以删除的副本
+  const getFormatSuggestion = (format: string, isSystem: boolean) => {
     const fmt = format.toUpperCase()
     if (categoryType === 'format') {
-      if (fmt === 'OTF' || fmt === 'TTF') return '保留'
-      if (fmt === 'T1') return '保留(打印)'
-      if (fmt === 'PFB') return '可删除'
+      // 现代格式（OTF/TTF/OPENTYPE/TRUETYPE）
+      if (fmt === 'OTF' || fmt === 'TTF' || fmt.includes('OPENTYPE') || fmt.includes('TRUETYPE')) {
+        return '保留'
+      }
+      // 旧格式 Type1（T1/PFB/TYPE1）
+      if (fmt === 'T1' || fmt === 'PFB' || fmt.includes('TYPE1')) {
+        return isSystem ? '保留' : '可删除'
+      }
       return '—'
     } else if (categoryType === 'version') {
-      return '比较版本'
+      return '保留新版'
     } else if (categoryType === 'path') {
-      return '删副本'
+      return isSystem ? '保留' : '删副本'
     } else {
-      return '需判断'
+      return '删副本'
     }
+  }
+  
+  // 字重转中文
+  const getWeightName = (weight: number) => {
+    const weightNames: Record<number, string> = {
+      100: '细', 200: '超细', 300: '轻', 350: '半轻',
+      400: '常规', 500: '中等', 600: '半粗',
+      700: '粗', 800: '超粗', 900: '黑', 950: '超黑'
+    }
+    return weightNames[weight] || `${weight}`
   }
   
   return (
     <div className="duplicate-groups-list">
-      {Array.from(familyGroups.entries()).map(([family, groupList]) => {
-        let totalFiles = 0
-        groupList.forEach(g => totalFiles += g.fonts.length)
-        
-        return (
-          <div key={family} className="duplicate-family-item">
-            <div 
-              className="duplicate-family-header"
-              onClick={() => {
-                const el = document.getElementById(`dup-${categoryType}-${family.replace(/\s+/g, '-')}`)
-                if (el) el.classList.toggle('expanded')
-              }}
-            >
-              <span className="duplicate-family-name">{family}</span>
-              <span className="duplicate-family-count">{totalFiles}个副本</span>
-              <span className="duplicate-family-arrow">›</span>
-            </div>
-            <div id={`dup-${categoryType}-${family.replace(/\s+/g, '-')}`} className="duplicate-family-detail">
-              <table className="duplicate-files-table">
-                <thead>
-                  <tr>
-                    <th className="th-weight">字重</th>
-                    <th className="th-source">来源</th>
-                    <th>{getThirdColumnHeader()}</th>
-                    <th className="th-suggestion">建议</th>
-                    <th className="th-size text-right">大小</th>
-                    <th className="th-action"></th>
+      {groups.map((group, groupIdx) => (
+        <div key={`${group.family}-${group.weight}-${groupIdx}`} className="duplicate-family-item">
+          <div 
+            className="duplicate-family-header"
+            onClick={() => {
+              const el = document.getElementById(`dup-${categoryType}-${groupIdx}`)
+              if (el) el.classList.toggle('expanded')
+            }}
+          >
+            <span className="duplicate-family-name">{group.family}</span>
+            <span className="duplicate-family-weight">{getWeightName(group.weight)}{group.is_italic ? '斜' : ''}</span>
+            <span className="duplicate-family-count">{group.fonts.length}个副本</span>
+            <span className="duplicate-family-arrow">›</span>
+          </div>
+          <div id={`dup-${categoryType}-${groupIdx}`} className="duplicate-family-detail">
+            <table className="duplicate-files-table">
+              <thead>
+                <tr>
+                  <th className="th-source">来源</th>
+                  <th>{getThirdColumnHeader()}</th>
+                  <th className="th-suggestion">建议</th>
+                  <th className="th-size text-right">大小</th>
+                  <th className="th-action"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {group.fonts.map((font, fidx) => (
+                  <tr key={fidx} className={fidx % 2 === 1 ? 'row-alt' : ''}>
+                    <td className="dup-source">{font.is_system ? '系统' : '用户'}</td>
+                    <td className="dup-info" title={categoryType === 'path' ? font.path : undefined}>
+                      {getThirdColumnValue(font)}
+                    </td>
+                    <td className="dup-advice">{getFormatSuggestion(font.format, font.is_system)}</td>
+                    <td className="dup-size">{(font.file_size / 1024 / 1024).toFixed(1)}MB</td>
+                    <td>
+                      <button 
+                        className="dup-open-btn"
+                        onClick={async (e) => {
+                          e.stopPropagation()
+                          try {
+                            await invoke('open_file_in_manager', { path: font.path })
+                          } catch (err) {
+                            console.error('打开文件夹失败:', err)
+                          }
+                        }}
+                        title={font.path}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                        </svg>
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {(() => {
-                    let rowIndex = 0
-                    return groupList.map((group, idx) => (
-                      group.fonts.map((font, fidx) => {
-                        const currentRow = rowIndex++
-                        return (
-                          <tr key={`${idx}-${fidx}`} className={currentRow % 2 === 1 ? 'row-alt' : ''}>
-                            {fidx === 0 && (
-                              <td className="dup-weight" rowSpan={group.fonts.length}>
-                                {group.weight}{group.is_italic ? ' 斜' : ''}
-                              </td>
-                            )}
-                            <td className="dup-source">{font.is_system ? '系统' : '用户'}</td>
-                            <td className="dup-info" title={categoryType === 'path' ? font.path : undefined}>
-                              {getThirdColumnValue(font)}
-                            </td>
-                            <td className="dup-advice">{getFormatSuggestion(font.format)}</td>
-                            <td className="dup-size">{(font.file_size / 1024 / 1024).toFixed(1)}MB</td>
-                            <td>
-                              <button 
-                                className="dup-open-btn"
-                                onClick={async (e) => {
-                                  e.stopPropagation()
-                                  try {
-                                    await invoke('open_file_in_manager', { path: font.path })
-                                  } catch (err) {
-                                    console.error('打开文件夹失败:', err)
-                                  }
-                                }}
-                                title={font.path}
-                              >
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-                                </svg>
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })
-                    ))
-                  })()}
-                </tbody>
-              </table>
+                ))}
+              </tbody>
+            </table>
+            <div className="duplicate-group-suggestion">
+              <strong>建议：</strong>{group.suggestion}
             </div>
           </div>
-        )
-      })}
+        </div>
+      ))}
     </div>
   )
 }
@@ -843,6 +842,7 @@ interface SettingsData {
   fontSize: number
   deleteEnabled: boolean
   minSidebarItems: string[]
+  showFilterBar: boolean
 }
 
 // 发送设置变更到主窗口
@@ -859,6 +859,7 @@ interface CompareFont {
   path: string
   family: string
   family_zh?: string
+  preferred_family?: string  // 字体真实名称，CSS font-family 优先使用
   weight?: number
   is_italic?: boolean
   variants?: CompareFont[]  // 可选的字重变体
@@ -883,10 +884,10 @@ function CompareContent() {
     const [alwaysOnTop, setAlwaysOnTop] = useState(false)
     const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number } | null>(null)
   
-    // 智能计算tooltip位置
+    // 智能计算tooltip位置（与 App.tsx 统一）
     const calculateTooltipPos = (elementRect: DOMRect, text: string) => {
-      const tooltipWidth = Math.min(text.length * 14 + 32, 400)
-      const tooltipHeight = 36
+      const tooltipWidth = Math.min(text.length * 12 + 24, 400)
+      const tooltipHeight = 28
       const gap = 8
       let finalX = elementRect.left + (elementRect.width - tooltipWidth) / 2
       let finalY = elementRect.top - tooltipHeight - gap
@@ -1140,7 +1141,7 @@ function CompareContent() {
             <div
               className={`compare-preview-text align-${textAlign}`}
               style={{
-                fontFamily: `"${font.family}"`,
+                fontFamily: `"${font.preferred_family || font.family}"`,
                 fontSize: `${fontSize}px`
               }}
             >
@@ -1203,6 +1204,7 @@ function SettingsContent() {
   const [tempFontSize, setTempFontSize] = useState(36)
   const [deleteEnabled, setDeleteEnabled] = useState(false)
   const [minSidebarItems, setMinSidebarItems] = useState<string[]>(['全部', '用户', '收藏', '标签'])
+  const [showFilterBar, setShowFilterBar] = useState(false)
   
   useEffect(() => {
     const unlisten = listen<string>(`popup-data-${windowLabel}`, (event) => {
@@ -1221,6 +1223,7 @@ function SettingsContent() {
         }
         if (data.deleteEnabled !== undefined) setDeleteEnabled(data.deleteEnabled)
         if (data.minSidebarItems !== undefined) setMinSidebarItems(data.minSidebarItems)
+        if (data.showFilterBar !== undefined) setShowFilterBar(data.showFilterBar)
       } catch (e) {
         console.error('[settings] Failed to parse data:', e)
       }
@@ -1282,6 +1285,24 @@ function SettingsContent() {
         >
           保存
         </button>
+      </div>
+      
+      <div className="report-divider"></div>
+      
+      {/* 属性栏设置 */}
+      <div className="settings-title">属性栏</div>
+      <div className="settings-row settings-row-toggle">
+        <span className="settings-desc-text">在内容区上方显示，可快速筛选语种/标签</span>
+        <div
+          className={`settings-toggle ${showFilterBar ? 'on' : ''}`}
+          onClick={() => {
+            const newValue = !showFilterBar
+            setShowFilterBar(newValue)
+            sendSettingChange('showFilterBar', null, newValue)
+          }}
+        >
+          <div className="settings-toggle-knob"></div>
+        </div>
       </div>
       
       <div className="report-divider"></div>
@@ -1426,6 +1447,7 @@ interface FontDetailData {
   path: string
   family: string
   family_zh?: string
+  preferred_family?: string  // 字体真实名称，CSS font-family 优先使用
   weight: number
   is_italic: boolean
   style?: string
@@ -1480,8 +1502,9 @@ function FontDetailContent() {
     return <div className="compare-empty">加载中...</div>
   }
   
-  const fontFamily = fontData.family
-  const fontFamilyZh = fontData.family_zh || fontFamily
+  // CSS font-family 优先使用 preferred_family（字体真实名称）
+  const fontFamily = fontData.preferred_family || fontData.family
+  const fontFamilyZh = fontData.family_zh || fontData.family
   const fontWeight = fontData.weight
   const fontStyle = fontData.is_italic ? 'italic' : 'normal'
   const scripts = [...new Set(fontData.scripts || [])]
@@ -1622,7 +1645,7 @@ export default function PopupDialog() {
       )
     case 'about':
       return (
-        <PopupContainer title="关于 TypeVault">
+        <PopupContainer title="关于 TypeVault 字匣">
           <AboutContent />
         </PopupContainer>
       )

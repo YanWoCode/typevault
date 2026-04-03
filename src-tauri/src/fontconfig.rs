@@ -113,6 +113,35 @@ impl FontConfigManager {
         parse_disabled_fonts(&content)
     }
 
+    /// 获取当前被禁用的字体详细信息列表
+    pub fn get_disabled_fonts_with_info(&self) -> Result<Vec<crate::font::DisabledFontInfo>, FontConfigError> {
+        let paths = self.get_disabled_fonts()?;
+        let disabled: Vec<crate::font::DisabledFontInfo> = paths
+            .iter()
+            .filter(|p| !p.ends_with("/*")) // 排除目录通配符
+            .map(|path| {
+                let path_buf = std::path::PathBuf::from(path);
+                let family = path_buf.file_stem()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("Unknown")
+                    .to_string();
+                
+                // 判断是否为系统字体
+                let is_system = path.starts_with("/usr/share/fonts") || 
+                                path.starts_with("/usr/local/share/fonts");
+                
+                crate::font::DisabledFontInfo {
+                    path: path.clone(),
+                    family,
+                    family_zh: None,
+                    style: String::new(),
+                    is_system,
+                }
+            })
+            .collect();
+        Ok(disabled)
+    }
+
     /// 禁用指定字体
     pub fn disable_font(&self, font_path: &str) -> Result<(), FontConfigError> {
         let _lock = WRITE_LOCK.lock().map_err(|_| FontConfigError::ConcurrencyConflict)?;

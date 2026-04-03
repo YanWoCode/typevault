@@ -30,8 +30,8 @@ export function useFonts() {
       // 获取已禁用的字体
       const disabled = await invoke<string[]>('get_disabled_fonts')
       setDisabledFonts(disabled)
-    } catch (err) {
-      console.error('扫描字体失败:', err)
+    } catch (_err) {
+      console.error('扫描字体失败:', _err)
     } finally {
       setIsLoading(false)
     }
@@ -49,7 +49,7 @@ export function useFonts() {
       // 获取已禁用的字体
       const disabled = await invoke<string[]>('get_disabled_fonts')
       setDisabledFonts(disabled)
-    } catch (err) {
+    } catch (_err) {
       console.log('无缓存，需要手动扫描')
       setHasCache(false)
     } finally {

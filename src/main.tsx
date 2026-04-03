@@ -105,11 +105,15 @@ if (import.meta.env.DEV && !window.__TAURI_INTERNALS__) {
           return null;
       }
     },
-    transformCallback: (_callback: () => void, _once?: boolean) => {
+    transformCallback: () => {
       return Math.random().toString(36).slice(2);
     },
-    unregisterCallback: (_id: string) => {},
-    convertFileSrc: (path: string) => `file://${path}`,
+    unregisterCallback: () => {},
+    convertFileSrc: (path: string) => {
+      // 对路径进行编码处理中文
+      const encodedPath = path.split('/').map(p => encodeURIComponent(p)).join('/');
+      return `file://${encodedPath}`;
+    },
   };
   
   console.log('[Dev Mode] Mock Tauri API installed');

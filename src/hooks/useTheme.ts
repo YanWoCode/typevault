@@ -21,17 +21,6 @@ export function useTheme() {
     return saved !== null ? saved === 'true' : false
   })
 
-  useEffect(() => {
-    localStorage.setItem('typevault_darkMode', String(darkMode))
-    
-    // 同时给 html 和 body 添加 dark-mode 类，确保 CSS 变量生效
-    document.documentElement.classList.toggle('dark-mode', darkMode)
-    document.body.classList.toggle('dark-mode', darkMode)
-    
-    // 同步更新 Tauri 窗口背景色（防止窗口拉伸时白色闪烁）
-    updateWindowBackground(darkMode)
-  }, [darkMode])
-
   // 更新 Tauri 窗口背景色
   const updateWindowBackground = async (isDark: boolean) => {
     try {
@@ -45,6 +34,17 @@ export function useTheme() {
       console.debug('设置窗口背景色失败:', error)
     }
   }
+
+  useEffect(() => {
+    localStorage.setItem('typevault_darkMode', String(darkMode))
+    
+    // 同时给 html 和 body 添加 dark-mode 类，确保 CSS 变量生效
+    document.documentElement.classList.toggle('dark-mode', darkMode)
+    document.body.classList.toggle('dark-mode', darkMode)
+    
+    // 同步更新 Tauri 窗口背景色（防止窗口拉伸时白色闪烁）
+    updateWindowBackground(darkMode)
+  }, [darkMode])
 
   const toggleDarkMode = () => setDarkMode(prev => !prev)
 

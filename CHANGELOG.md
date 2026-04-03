@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.0] - 2026-04-02
+
+### 跨平台架构重构
+
+- **后端平台分离**：创建 `platform/` 模块，隔离平台相关逻辑
+  - `platform/mod.rs` - FontPlatform trait 定义
+  - `platform/linux.rs` - Linux 实现（fontconfig）
+  - `platform/windows.rs` - Windows 实现（fontdb + 注册表）
+- **能力探测机制**：前端根据平台能力动态渲染 UI
+  - `PlatformCapabilities` 结构定义平台差异
+  - `get_platform_capabilities` 命令获取能力
+
+### 平台差异适配
+
+| 功能 | Linux | Windows |
+|------|-------|---------|
+| 系统字体管理 | 可删除 | 只读 |
+| 删除机制 | 即时 | 重启后 |
+| 临时激活 | 不支持 | 支持 |
+| 禁用功能 | 支持 | 不支持 |
+
+### 界面改进
+
+- **筛选栏重构**：侧栏二级菜单移到内容区顶部
+- **边框模式优化**：默认栏目改为系统、用户、收藏、标签
+- **属性栏开关**：可通过设置面板控制显示/隐藏
+
+### 代码改进
+
+- 前端统一使用 `capabilities` 控制功能显隐
+- 移除硬编码的平台判断逻辑
+- 更新打包脚本支持版本号自动读取
+
+---
+
 ## [0.8.0] - 2026-03-25
 
 ### 新增功能

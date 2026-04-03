@@ -2,14 +2,14 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-> TypeVault字匣是一款专注本地字体管理的免费开源软件。具有智能管理、设计适配、纯净安全等特点。
+> TypeVault 字匣是一款专注本地字体管理的免费开源软件。具有智能管理、应用适配、纯净安全等特点。
 
 ## 功能特点
 
 | 功能 | 说明 |
 |------|------|
 | 智能管理 | 自动归类、字族聚合、批量操作 |
-| 设计适配 | 深色模式、边栏模式、信息导出 |
+| 应用适配 | 深色模式、边栏模式、信息导出 |
 | 纯净安全 | 本地运行、自动备份、隐私保护 |
 
 ## 界面预览
@@ -28,15 +28,47 @@
 
 ## 系统要求
 
-- Linux (Deepin/Ubuntu 等)
-- fontconfig
+- **Linux**: Deepin 23+ / Ubuntu 22.04+ / Debian 12+
+- **Windows**: Windows 10/11
+- **依赖**: libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig
+
+### deepin 20 用户注意
+
+deepin 20 默认的 webkit2gtk 版本是 4.0，本软件需要 4.1 版本。
+
+**安装依赖方法：**
+
+```bash
+# 方法一：使用安装脚本（推荐）
+wget https://gitee.com/buyike/typevault/raw/main/scripts/install-deps-deepin20.sh
+chmod +x install-deps-deepin20.sh
+./install-deps-deepin20.sh
+
+# 方法二：手动安装
+# 1. 添加 deepin 23 源
+echo "deb https://community-packages.deepin.com/deepin/ apricot main contrib non-free" | sudo tee /etc/apt/sources.list.d/deepin23.list
+
+# 2. 更新并安装
+sudo apt-get update
+sudo apt-get install libwebkit2gtk-4.1-0
+
+# 3. 移除临时源
+sudo rm /etc/apt/sources.list.d/deepin23.list
+sudo apt-get update
+```
 
 ## 安装
 
 下载 `.deb` 包后安装：
 
 ```bash
-sudo dpkg -i TypeVault_0.8.0_amd64.deb
+sudo dpkg -i typevault-buyike_0.9.0_amd64.deb
+```
+
+或使用 deepin 商店包：
+
+```bash
+sudo dpkg -i com.buyike.typevault_0.9.0_amd64.deb
 ```
 
 ## 仓库地址
@@ -72,4 +104,4 @@ TypeVault 是一款本地字体管理软件。不收集、不上传任何字体�
 
 ## 致谢
 
-感谢以下用户的建议与反馈：GXDEr、aofjbr、庸俗的浪漫着、mozixun、deepin-superuser、chmod700
+感谢以下用户的建议与反馈：GXDEr、aofjbr、庸俗的浪漫着、mozixun、deepin-superuser、chmod700、lon、晚秋、JesseyLawson

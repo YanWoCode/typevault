@@ -6,6 +6,7 @@ export { default as TopBar } from './TopBar/TopBar'
 export { default as FontCard } from './FontCard/FontCard'
 export { default as FontList } from './FontList/FontList'
 export { default as DisabledFontList } from './DisabledFontList'
+export { default as FilterBar } from './FilterBar/FilterBar'
 export * from './common'
 export * from './ui/Icons'
 

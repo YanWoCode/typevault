@@ -3,8 +3,9 @@
  */
 
 import { useCallback, useMemo, useEffect, useRef, useState } from 'react'
+import { convertFileSrc } from '@tauri-apps/api/core'
 import FontCard from '../FontCard/FontCard'
-import type { FontInfo, FontGroup } from '../../types/font'
+import type { FontInfo, FontGroup, PlatformCapabilities } from '../../types/font'
 import type { CompareFont } from '../../hooks/useCompare'
 import { getWeightName, SCRIPT_PRIORITY, SCRIPT_NAMES, getLicenseStatus, formatFileSize } from '../../utils/fontUtils'
 
@@ -50,6 +51,9 @@ interface FontListProps {
   // 收藏
   favoriteFonts: Set<string>
   onToggleFavorite: (familyKey: string, font?: { preferred_family?: string; family?: string }) => void
+  // 保护
+  protectedFonts: Set<string>
+  onToggleProtect: (familyKey: string, font?: { preferred_family?: string; family?: string }) => void
   // 对比
   compareFonts: CompareFont[]
   onToggleCompare: (font: FontInfo | FontGroup) => void
@@ -68,6 +72,8 @@ interface FontListProps {
   // 删除
   onDelete: (font: FontInfo) => void
   deleteEnabled: boolean
+  // 平台能力
+  capabilities?: PlatformCapabilities | null
   // 详情
   onShowDetail: (font: FontInfo) => void
   // 右键菜单
@@ -107,6 +113,8 @@ function FontList({
   onSetWeightDropdownUp,
   favoriteFonts,
   onToggleFavorite,
+  protectedFonts,
+  onToggleProtect,
   compareFonts,
   onToggleCompare,
   fontTags,
@@ -119,6 +127,7 @@ function FontList({
   onDisable,
   onDelete,
   deleteEnabled,
+  capabilities = null,
   onShowDetail,
   onContextMenu,
   showTooltip,
@@ -301,6 +310,15 @@ function FontList({
         : (favoriteFonts.has(familyKey) || 
            favoriteFonts.has(fontGroup.family) || 
            !!(preferredFamily && favoriteFonts.has(preferredFamily)))
+      
+      // 检查保护状态（类似收藏逻辑）
+      const isProtectedCheck = familyMode
+        ? (protectedFonts.has(familyKey) || 
+           protectedFonts.has(fontGroup.family) || 
+           !!(preferredFamily && protectedFonts.has(preferredFamily)))
+        : (protectedFonts.has(familyKey) || 
+           protectedFonts.has(fontGroup.family) || 
+           !!(preferredFamily && protectedFonts.has(preferredFamily)))
 
       return (
         <FontCard
@@ -313,6 +331,7 @@ function FontList({
           familyMode={familyMode}
           displayOptions={cardDisplayOptions}
           isFavorite={isFavoriteCheck}
+          isProtected={isProtectedCheck}
           inCompare={isInCompare(fontGroup)}
           fontTags={fontTags[currentFont.path] || []}
           isSelected={selectedCard === familyKey}
@@ -328,6 +347,7 @@ function FontList({
           onDisable={() => onDisable(currentFont)}
           onDelete={() => onDelete(currentFont)}
           deleteEnabled={deleteEnabled}
+          capabilities={capabilities}
           onContextMenu={(e) => onContextMenu(e, currentFont, familyKey)}
           onSelectBatch={(sel) => {
             const newSet = new Set(selectedFonts)
@@ -350,6 +370,12 @@ function FontList({
       )
     })
 
+    // 空列表时直接返回空状态，不显示外框
+    const emptyContent = renderEmptyState()
+    if (emptyContent) {
+      return emptyContent
+    }
+
     return (
       <div
         ref={gridRef}
@@ -358,12 +384,17 @@ function FontList({
           '--card-width': `${cardWidth > 0 ? cardWidth : 500}px`
         } as React.CSSProperties}
       >
-        {renderEmptyState() || cardElements}
+        {cardElements}
       </div>
     )
   }
 
-  // 列表视图
+  // 列表视图 - 空列表时直接返回空状态，不显示表头
+  const listEmptyContent = renderEmptyState()
+  if (listEmptyContent) {
+    return listEmptyContent
+  }
+
   return (
     <div className="font-list">
       {/* 表头 */}
@@ -435,7 +466,7 @@ function FontList({
       </div>
       {/* 内容行 */}
       <div className="font-list-body">
-        {renderEmptyState() || sortedListFonts.map((fontGroup, index) => {
+        {sortedListFonts.map((fontGroup, index) => {
           const variants = (fontGroup as FontGroup).variants || [fontGroup]
           // 字族模式用 preferred_family 或 family，非字族模式用 path
           const familyKey = familyMode 
@@ -443,6 +474,42 @@ function FontList({
             : fontGroup.path
           const currentFont = variants[0]
           const displayName = currentFont.family_zh || currentFont.family
+          // CSS font-family 优先使用 preferred_family（字体真实名称），并进行 CSS 转义
+          const cssFontFamily = (currentFont.preferred_family || currentFont.family)
+            .replace(/["]/g, '\\"')  // 转义双引号
+            .replace(/[\n\r]/g, '')  // 移除换行符
+          
+          // PostScript 名称是浏览器识别本地字体的标准方式
+          const postscriptName = currentFont.postscript_name?.replace(/["]/g, '\\"').replace(/[\n\r]/g, '') || ''
+          
+          // 动态加载字体：创建唯一的字体名称
+          const uniqueFontName = `typevault-${btoa(currentFont.path).replace(/=/g, '')}`
+          
+          // CSS font-family fallback 链
+          const fontFamilyStyle = postscriptName 
+            ? `'${uniqueFontName}', "${postscriptName}", "${cssFontFamily}"`
+            : `'${uniqueFontName}', "${cssFontFamily}"`
+          
+          // 创建 @font-face 规则（仅一次）
+          useEffect(() => {
+            if (!currentFont.path) return
+            const styleId = `font-face-${uniqueFontName}`
+            if (document.getElementById(styleId)) return
+            
+            const fontUrl = convertFileSrc(currentFont.path)
+            
+            const style = document.createElement('style')
+            style.id = styleId
+            style.textContent = `
+              @font-face {
+                font-family: '${uniqueFontName}';
+                src: url('${fontUrl}');
+                font-display: swap;
+              }
+            `
+            document.head.appendChild(style)
+          }, [currentFont.path, uniqueFontName])
+          
           const weightBaseName = getWeightName(currentFont.weight)
           // 斜体显示：字重后标注"斜体"
           const weightName = currentFont.is_italic ? `${weightBaseName}斜体` : weightBaseName
@@ -465,6 +532,15 @@ function FontList({
             : (favoriteFonts.has(familyKey) || 
                favoriteFonts.has(fontGroup.family) || 
                !!(preferredFamily && favoriteFonts.has(preferredFamily)))
+          
+          // 检查保护状态
+          const isProtectedCheck = familyMode
+            ? (protectedFonts.has(familyKey) || 
+               protectedFonts.has(fontGroup.family) || 
+               !!(preferredFamily && protectedFonts.has(preferredFamily)))
+            : (protectedFonts.has(familyKey) || 
+               protectedFonts.has(fontGroup.family) || 
+               !!(preferredFamily && protectedFonts.has(preferredFamily)))
 
           return (
             <div 
@@ -472,9 +548,10 @@ function FontList({
               className={`font-list-row${selectedCard === familyKey ? ' selected' : ''}`}
               onContextMenu={(e) => onContextMenu(e, currentFont, familyKey)}
             >
+              {isProtectedCheck && <span className="protect-corner" title="已保护"></span>}
               <div
                 className="list-font-name"
-                style={{ fontFamily: `"${currentFont.family}"` }}
+                style={{ fontFamily: fontFamilyStyle }}
                 onClick={() => onShowDetail(currentFont)}
                 onMouseEnter={(e) => {
                   const el = e.currentTarget

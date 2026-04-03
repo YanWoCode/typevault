@@ -51,6 +51,7 @@ interface TopBarProps {
   selectedPrimary?: string
   selectedSource?: string
   onNavClick?: (name: string) => void
+  showFilterBar?: boolean
 }
 
 function TopBar({
@@ -70,10 +71,11 @@ function TopBar({
   showTooltip,
   hideTooltip,
   minMode = false,
-  minSidebarItems = ['用户', '收藏', '标签'],
+  minSidebarItems = ['系统', '用户', '收藏', '标签'],
   selectedPrimary = '全部',
   selectedSource = '',
   onNavClick,
+  showFilterBar = true,
 }: TopBarProps) {
   const handleMinimize = () => appWindow.minimize()
   const handleClose = () => appWindow.close()
@@ -81,21 +83,25 @@ function TopBar({
   // 最小模式布局
   if (minMode) {
     return (
-      <header className="main-top min-top">
+      <header className={`main-top min-top${!showFilterBar ? ' no-filter-bar' : ''}`}>
         {/* 第一行：栏目图标 + 拖拽区域 + 窗口控制 */}
         <div className="min-row-first">
           <div className="min-nav-icons">
-            {minSidebarItems.map(name => (
-              <div
-                key={name}
-                className={`min-nav-item${selectedPrimary === name || selectedSource === name ? ' active' : ''}`}
-                onClick={() => onNavClick?.(name)}
-                onMouseEnter={(e) => showTooltip(e, name)}
-                onMouseLeave={hideTooltip}
-              >
-                <NavIcon name={name} />
-              </div>
-            ))}
+            {minSidebarItems.map(name => {
+              // 统一用 selectedPrimary 判断选中状态
+              const isActive = selectedPrimary === name
+              return (
+                <div
+                  key={name}
+                  className={`min-nav-item${isActive ? ' active' : ''}`}
+                  onClick={() => onNavClick?.(name)}
+                  onMouseEnter={(e) => showTooltip(e, name)}
+                  onMouseLeave={hideTooltip}
+                >
+                  <NavIcon name={name} />
+                </div>
+              )
+            })}
           </div>
           <div className="min-drag-area" data-tauri-drag-region></div>
           <div className="min-window-controls">
@@ -152,7 +158,7 @@ function TopBar({
 
   // 窗口模式布局
   return (
-    <header className="main-top" data-tauri-drag-region>
+    <header className={`main-top${!showFilterBar ? ' no-filter-bar' : ''}`} data-tauri-drag-region>
       {/* 第一行：拖拽区域 + 窗口控制按钮 */}
       <div className="top-row-first">
         <div className="drag-area" data-tauri-drag-region></div>

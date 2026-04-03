@@ -21,14 +21,13 @@ tauri-build = { version = "2.5.4", features = [] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.10.0", features = [] }
+tauri = { version = "2.10.0", features = ["protocol-asset"] }
 tauri-plugin-log = "2"
 tauri-plugin-shell = "2"
 
-# 字体处理
+# 字体处理（跨平台）
 fontdb = "0.18"
 ttf-parser = "0.24"
-fontconfig = "0.10"
 
 # 异步运行时
 tokio = { version = "1", features = ["full"] }
@@ -79,3 +78,17 @@ dirs = "5.0"
 
 # URL 编码
 urlencoding = "2.1"
+
+# 字符编码支持（Big5, GBK 等）
+encoding_rs = "0.8"
+
+# ===== 平台特定依赖 =====
+
+# Linux 特定依赖
+[target.'cfg(target_os = "linux")'.dependencies]
+fontconfig = "0.10"
+
+# Windows 特定依赖
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.52"
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Graphics_Gdi"] }

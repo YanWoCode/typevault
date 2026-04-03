@@ -14,8 +14,14 @@ BUNDLE_DIR="${PROJECT_ROOT}/src-tauri/target/release/bundle/deb"
 APPID="com.buyike.typevault"
 APP_NAME="TypeVault"
 APP_NAME_CN="字匣"
-VERSION="0.8.0"
 ARCH="amd64"
+
+# 从 package.json 读取版本号
+VERSION=$(grep '"version"' "${PROJECT_ROOT}/package.json" | sed 's/.*"version": *"\([^"]*\)".*/\1/')
+if [ -z "$VERSION" ]; then
+    echo "错误: 无法从 package.json 读取版本号"
+    exit 1
+fi
 
 # 查找原始 deb 包
 ORIG_DEB=$(find "$BUNDLE_DIR" -name "TypeVault*.deb" -type f | head -1)
@@ -23,6 +29,10 @@ if [ -z "$ORIG_DEB" ]; then
     echo "错误: 找不到原始 deb 包，请先运行 pnpm tauri build"
     exit 1
 fi
+
+# 输出目录
+OUTPUT_DIR="$(dirname "$PROJECT_ROOT")/安装包"
+mkdir -p "$OUTPUT_DIR"
 
 echo "=== 打包 deepin 格式 deb ==="
 echo "原始包: $ORIG_DEB"
@@ -52,6 +62,7 @@ if [ -f "$EXTRACT_DIR/usr/bin/typevault" ]; then
 fi
 
 # 2. 创建 desktop 文件
+# 添加 WEBKIT_DISABLE_DMABUF_RENDERER=1 解决某些环境下的白屏问题
 cat > "$DEEPIN_ROOT/entries/applications/$APPID.desktop" << EOF
 [Desktop Entry]
 Version=1.0
@@ -60,7 +71,7 @@ Name=$APP_NAME
 Name[zh_CN]=$APP_NAME_CN
 Comment=TypeVault字匣 - 本地字体管理工具
 Comment[zh_CN]=TypeVault字匣 - 本地字体管理工具
-Exec=/opt/apps/$APPID/files/bin/typevault
+Exec=env WEBKIT_DISABLE_DMABUF_RENDERER=1 /opt/apps/$APPID/files/bin/typevault
 Icon=$APPID
 Terminal=false
 Categories=Utility;Graphics;
@@ -107,6 +118,8 @@ EOF
 mkdir -p "$BUILD_DIR/DEBIAN"
 
 # control 文件（包含运行时依赖）
+# 重要：此软件需要 libwebkit2gtk-4.1-0，deepin 20 默认只有 4.0 版本
+# deepin 20 用户请查看 README 了解安装方法
 cat > "$BUILD_DIR/DEBIAN/control" << EOF
 Package: $APPID
 Version: $VERSION
@@ -119,11 +132,11 @@ Homepage: https://gitee.com/buyike/typevault
 Description: TypeVault字匣 - 本地字体管理工具
  TypeVault字匣是一款设计者自研自用、专注本地字体管理的免费开源软件。
  具有智能管理、设计适配、纯净安全等特点。
+ .
+ 系统要求：deepin 23+ / Ubuntu 22.04+ / Debian 12+
 EOF
 
 # 构建新的 deb 包
-OUTPUT_DIR="/home/buyike/Desktop/TypeVault/安装包"
-mkdir -p "$OUTPUT_DIR"
 OUTPUT_DEB="${OUTPUT_DIR}/${APPID}_${VERSION}_${ARCH}.deb"
 
 dpkg-deb -b "$BUILD_DIR" "$OUTPUT_DEB"

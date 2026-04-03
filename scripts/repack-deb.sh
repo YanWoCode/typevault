@@ -9,13 +9,19 @@ set -e
 # 配置
 APP_NAME="TypeVault"
 APP_DIR="typevault"
-VERSION="0.8.0"
 ARCH="amd64"
 DEVELOPER="buyike"
 
 # 获取脚本所在目录的父目录（项目根目录）
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+
+# 从 package.json 读取版本号
+VERSION=$(grep '"version"' "${PROJECT_ROOT}/package.json" | sed 's/.*"version": *"\([^"]*\)".*/\1/')
+if [ -z "$VERSION" ]; then
+    echo "错误: 无法从 package.json 读取版本号"
+    exit 1
+fi
 
 BUNDLE_DIR="${PROJECT_ROOT}/src-tauri/target/release/bundle/deb"
 ORIG_DEB=$(find "$BUNDLE_DIR" -name "TypeVault*.deb" -type f | head -1)
@@ -26,7 +32,9 @@ if [ -z "$ORIG_DEB" ]; then
 fi
 
 WORK_DIR="${BUNDLE_DIR}/repack_work"
-OUTPUT_DIR="/home/buyike/Desktop/TypeVault/安装包"
+# 输出到项目根目录的上一级目录下的"安装包"文件夹
+OUTPUT_DIR="$(dirname "$PROJECT_ROOT")/安装包"
+mkdir -p "$OUTPUT_DIR"
 OUTPUT_DEB="${OUTPUT_DIR}/${APP_DIR}-${DEVELOPER}_${VERSION}_${ARCH}.deb"
 
 echo "=== 打包标准 deb ==="
@@ -81,8 +89,10 @@ sed -i "s/Package: type-vault/Package: typevault/" control/control
 sed -i "s/Installed-Size:.*/Installed-Size: ${NEW_SIZE}/" control/control
 # 去除重复的依赖
 sed -i "s/Depends:.*$/Depends: libwebkit2gtk-4.1-0, libgtk-3-0, fontconfig/" control/control
-# 更新描述为中英文
+# 更新描述为中英文，添加系统要求
 sed -i 's|Description:.*|Description: TypeVault - Local Font Manager|' control/control
+# 在描述后添加系统要求
+echo " 系统要求：deepin 23+ / Ubuntu 22.04+ / Debian 12+ (需要 webkit2gtk 4.1)" >> control/control
 
 # 重新打包
 echo "重新打包..."

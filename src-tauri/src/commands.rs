@@ -376,8 +376,7 @@ fn get_primary_script(scripts: &[String]) -> String {
 
 /// 扫描系统字体（使用 fontconfig 作为主数据源）
 /// 确保与 fc-list 命令的结果一致
-#[tauri::command]
-pub fn scan_fonts() -> ScanResult {
+pub fn scan_fonts_impl() -> ScanResult {
     let start = Instant::now();
     let mut errors = Vec::new();
 
@@ -458,7 +457,7 @@ pub fn scan_fonts() -> ScanResult {
             // CSS weight: 100=Thin, 200=ExtraLight, 300=Light, 400=Regular,
             //             500=Medium, 600=SemiBold, 700=Bold, 800=ExtraBold, 900=Black
             let weight_fc = pattern.weight().unwrap_or(80);
-            let weight = match weight_fc {
+            let mut weight = match weight_fc {
                 0..=19 => 100,       // Thin
                 20..=49 => 200,      // ExtraLight
                 50..=69 => 300,      // Light
@@ -469,6 +468,13 @@ pub fn scan_fonts() -> ScanResult {
                 205..=209 => 800,    // ExtraBold
                 _ => 900,            // Black (210+)
             };
+            
+            // 备用方案：如果 fontconfig 返回默认值 400，从 style 字符串推断实际字重
+            // 这是因为某些字体的 weight 元数据不完整，fontconfig 可能返回错误值
+            if weight == 400 {
+                let style_lower = style.to_lowercase();
+                weight = infer_weight_from_style(&style_lower);
+            }
             
             // 获取斜体状态
             let slant = pattern.slant().unwrap_or(0);
@@ -522,8 +528,23 @@ pub fn scan_fonts() -> ScanResult {
             };
             
             // 使用 ttf-parser 获取更详细的信息（版本、preferred_family、中文名等）
-            let (is_variable, preferred_family, family_zh, postscript_name, version) = 
+            let (is_variable, parsed_family, family_zh, postscript_name, version) = 
                 parse_font_extra_info(&path, face_index);
+            
+            // 关键修复：用 ttf-parser 获取的名称覆盖 fontconfig 的结果
+            // fontconfig 对某些中文字体返回乱码，而 ttf-parser 能正确解析
+            let family = if let Some(ref parsed) = parsed_family {
+                // 优先使用 ttf-parser 解析的正确名称
+                eprintln!("[FONT_NAME] path={}, fc_family='{}', parsed_family='{}'", path_str, family, parsed);
+                parsed.clone()
+            } else {
+                // fallback 到 fontconfig 的结果（可能是乱码，但至少有值）
+                eprintln!("[FONT_NAME] path={}, fc_family='{}', parsed_family=None (using fc)", path_str, family);
+                family
+            };
+            
+            // preferred_family 使用 ttf-parser 的结果（用于 CSS font-family）
+            let preferred_family = parsed_family;
             
             // 重要修正：使用名称推断来纠正 fontconfig 可能的错误
             // fontconfig 有时会错误地将中文字体标记为其他语言
@@ -576,6 +597,7 @@ pub fn scan_fonts() -> ScanResult {
                 version,
                 category,
                 core_type,
+                file_hash: None,  // 哈希在重复检测时按需计算
             })
         })
         .collect();
@@ -655,6 +677,40 @@ pub fn scan_fonts() -> ScanResult {
     }
 
     result
+}
+
+/// Tauri 命令入口：扫描字体
+#[tauri::command]
+pub fn scan_fonts() -> ScanResult {
+    // 使用平台抽象接口扫描字体
+    // Linux: 使用 fontconfig（scan_fonts_impl）
+    // Windows: 使用 fontdb（platform.scan_fonts）
+    #[cfg(target_os = "linux")]
+    {
+        scan_fonts_impl()
+    }
+    
+    #[cfg(target_os = "windows")]
+    {
+        crate::platform::get_platform()
+            .scan_fonts()
+            .unwrap_or_else(|e| {
+                eprintln!("字体扫描失败: {}", e);
+                ScanResult {
+                    count: 0,
+                    fonts: Vec::new(),
+                    elapsed_ms: 0,
+                    errors: vec![e.to_string()],
+                    stats: ScanStats {
+                        system_fonts: 0,
+                        user_fonts: 0,
+                        by_script: std::collections::HashMap::new(),
+                        core_fonts: 0,
+                        core_fonts_size: 0,
+                    },
+                }
+            })
+    }
 }
 
 /// 获取缓存文件路径
@@ -769,8 +825,134 @@ pub fn get_disabled_fonts_with_info() -> Result<Vec<DisabledFontInfo>, String> {
     Ok(result)
 }
 
+/// 尝试修复 Big5 编码错误的字体名称
+/// 
+/// 某些台湾字体（如文鼎細鋼筆行楷）的名称表有编码错误：
+/// - 声明为 platform=3 (Windows), encoding=4 (Big5)
+/// - 但实际数据格式是 `00 xx 00 yy ...`（每个 Big5 字节前加了 `00`）
+/// - 这导致 ttf-parser 按 UTF-16 解码，返回乱码
+/// 
+/// 此函数检测并修复这种错误：
+/// 1. 检测数据格式是否符合 `00 xx 00 yy` 模式
+/// 2. 如果是，提取奇数位置字节并用 Big5 解码
+fn try_fix_big5_name(name_data: &[u8]) -> Option<String> {
+    // 检测是否符合 00 xx 00 yy 格式
+    // 条件：长度是偶数，每个偶数位置字节是 00
+    if name_data.len() < 4 || name_data.len() % 2 != 0 {
+        return None;
+    }
+    
+    let has_00_prefix_pattern = name_data
+        .chunks(2)
+        .all(|chunk| chunk.len() == 2 && chunk[0] == 0x00);
+    
+    if !has_00_prefix_pattern {
+        return None;
+    }
+    
+    // 提取奇数位置字节
+    let big5_bytes: Vec<u8> = name_data
+        .chunks(2)
+        .filter_map(|chunk| chunk.get(1).copied())
+        .collect();
+    
+    // 使用 encoding_rs 进行 Big5 解码
+    // BIG5 编码会将 Big5 字节转换为 UTF-8
+    let (decoded, _encoding_used, had_errors) = encoding_rs::BIG5.decode(&big5_bytes);
+    
+    if had_errors {
+        eprintln!("[BIG5_FIX] Big5 decode failed for {} bytes", big5_bytes.len());
+        return None;
+    }
+    
+    let result = decoded.to_string();
+    
+    // 检查解码结果是否包含中文（简单检测：是否有 CJK 字符）
+    let has_chinese = result.chars().any(|c| {
+        ('\u{4E00}'..='\u{9FFF}').contains(&c)  // CJK 统一表意文字
+            || ('\u{3400}'..='\u{4DBF}').contains(&c)  // CJK 扩展 A
+    });
+    
+    if has_chinese {
+        eprintln!("[BIG5_FIX] Successfully fixed Big5 name: {}", result);
+        Some(result)
+    } else {
+        eprintln!("[BIG5_FIX] No Chinese found in: {}", result);
+        None
+    }
+}
+
+/// 检测字符串是否包含乱码字符
+/// 乱码字符通常是 Latin-1 补充区的符号，如 ¤ å ¹ © ² Ó ¿ û µ § ¦ æ · ¢
+fn is_garbled_text(s: &str) -> bool {
+    // 常见的乱码字符模式
+    let garbled_chars = ['¤', 'å', '¹', '©', '²', 'Ó', '¿', 'û', 'µ', '§', '¦', 'æ', '·', '¢'];
+    let garbled_count = s.chars().filter(|c| garbled_chars.contains(c)).count();
+    // 如果乱码字符占比超过 20%，认为是乱码
+    garbled_count > 0 && s.len() > 0 && (garbled_count as f32 / s.len() as f32) > 0.2
+}
+
+/// 从名称记录中解析字体名称，处理编码问题
+/// 
+/// 优先级：
+/// 1. 尝试 Big5 编码修复（针对台湾字体）
+/// 2. 使用 ttf-parser 默认解码
+/// 3. 检测乱码，使用文件名作为备选
+/// 4. 如果 ttf-parser 无法解码（如 Big5 编码），尝试 Big5 修复和文件名备选
+fn parse_name_from_record(name: &ttf_parser::name::Name, file_stem: &str) -> Option<String> {
+    // 检查是否是 Windows + Big5 编码（platform=Windows, encoding=4）
+    // ttf-parser 不支持 Big5 编码，to_string() 会返回 None
+    // 需要手动解析
+    if name.platform_id == ttf_parser::PlatformId::Windows && name.encoding_id == 4 {
+        // 尝试 Big5 编码修复（处理字体文件的编码标记错误）
+        if let Some(fixed) = try_fix_big5_name(name.name) {
+            return Some(fixed);
+        }
+        
+        // 如果 Big5 修复失败，使用文件名作为备选
+        if !file_stem.is_empty() {
+            return Some(file_stem.to_string());
+        }
+        
+        return None;
+    }
+    
+    // 使用 ttf-parser 默认解码
+    match name.to_string() {
+        Some(decoded) => {
+            // 检查是否是乱码
+            if is_garbled_text(&decoded) {
+                // 尝试 Big5 修复（即使不是 platform=Windows, encoding=4）
+                if let Some(fixed) = try_fix_big5_name(name.name) {
+                    return Some(fixed);
+                }
+                
+                // 使用文件名作为备选
+                if !file_stem.is_empty() {
+                    return Some(file_stem.to_string());
+                }
+            }
+            Some(decoded)
+        }
+        None => {
+            // ttf-parser 无法解码，尝试 Big5 修复和文件名备选
+            if let Some(fixed) = try_fix_big5_name(name.name) {
+                return Some(fixed);
+            }
+            
+            // 使用文件名作为备选
+            if !file_stem.is_empty() {
+                return Some(file_stem.to_string());
+            }
+            
+            None
+        }
+    }
+}
+
 /// 使用 ttf-parser 获取额外的字体信息
-/// 返回：(is_variable, preferred_family, family_zh, postscript_name, version)
+/// 返回：(is_variable, parsed_family, family_zh, postscript_name, version)
+/// parsed_family: 优先使用 TYPOGRAPHIC_FAMILY，没有则使用 FAMILY
 fn parse_font_extra_info(path: &PathBuf, face_index: u32) -> (bool, Option<String>, Option<String>, Option<String>, Option<String>) {
     use std::io::Read;
     use std::fs::File;
@@ -786,31 +968,53 @@ fn parse_font_extra_info(path: &PathBuf, face_index: u32) -> (bool, Option<Strin
     };
     
     // 对于 TTC 文件，需要读取更多数据
+    // 某些字体文件的名称表在较后位置，需要读取足够的数据
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     let is_ttc = extension == "ttc";
-    let header_size = if is_ttc { 512 * 1024 } else { 64 * 1024 };
-    let read_size = file_size.min(header_size);
     
-    let mut header = vec![0u8; read_size];
-    if file.read_exact(&mut header).is_err() {
+    // 动态读取大小策略（确保能解析到名称表）：
+    // - 小文件（< 1MB）：全部读取
+    // - 中大文件（1MB ~ 20MB）：全部读取（名称表可能在任意位置）
+    // - 超大文件（> 20MB）：读取前 4MB（避免内存问题）
+    // 
+    // 关键修复：ttf-parser 只能解析提供的数据，如果名称表在数据范围外则无法获取
+    // 某些字体（如文鼎細鋼筆行楷 6MB）的名称表在文件较后位置，必须读取足够数据
+    let read_size = if file_size <= 20 * 1024 * 1024 {
+        file_size  // 20MB 以内：全部读取，确保名称表能被解析
+    } else if is_ttc {
+        file_size  // TTC 文件：全部读取（包含多个字体）
+    } else {
+        4 * 1024 * 1024  // 超大文件：读取前 4MB
+    };
+    
+    let mut data = vec![0u8; read_size];
+    if file.read_exact(&mut data).is_err() {
         return (false, None, None, None, None);
     }
     
-    match ttf_parser::Face::parse(&header, face_index) {
+    // 获取文件名（不含扩展名）作为备选
+    let file_stem = path.file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    
+    match ttf_parser::Face::parse(&data, face_index) {
         Ok(face) => {
             let is_variable = face.tables().fvar.is_some();
             
-            let preferred_family = face.names().into_iter()
-                .find(|name| name.name_id == ttf_parser::name_id::TYPOGRAPHIC_FAMILY)
-                .and_then(|name| name.to_string());
-            
-            let family_zh = face.names().into_iter()
+            // 优先使用中文名称，其次英文名称
+            // 顺序：TYPOGRAPHIC_FAMILY 中文 -> TYPOGRAPHIC_FAMILY 任意 -> FAMILY 中文 -> FAMILY 任意
+            let parsed_family = face.names().into_iter()
                 .filter(|name| name.name_id == ttf_parser::name_id::TYPOGRAPHIC_FAMILY)
                 .find(|name| {
                     let lang_str = format!("{:?}", name.language()).to_lowercase();
                     is_chinese_lang_str(&lang_str) || is_chinese_lang_id(name.language_id)
                 })
-                .and_then(|name| name.to_string())
+                .and_then(|name| parse_name_from_record(&name, file_stem))
+                .or_else(|| {
+                    face.names().into_iter()
+                        .find(|name| name.name_id == ttf_parser::name_id::TYPOGRAPHIC_FAMILY)
+                        .and_then(|name| parse_name_from_record(&name, file_stem))
+                })
                 .or_else(|| {
                     face.names().into_iter()
                         .filter(|name| name.name_id == ttf_parser::name_id::FAMILY)
@@ -818,8 +1022,22 @@ fn parse_font_extra_info(path: &PathBuf, face_index: u32) -> (bool, Option<Strin
                             let lang_str = format!("{:?}", name.language()).to_lowercase();
                             is_chinese_lang_str(&lang_str) || is_chinese_lang_id(name.language_id)
                         })
-                        .and_then(|name| name.to_string())
+                        .and_then(|name| parse_name_from_record(&name, file_stem))
+                })
+                .or_else(|| {
+                    face.names().into_iter()
+                        .find(|name| name.name_id == ttf_parser::name_id::FAMILY)
+                        .and_then(|name| parse_name_from_record(&name, file_stem))
                 });
+            
+            // family_zh 只保留中文名称（用于备用）
+            let family_zh = face.names().into_iter()
+                .filter(|name| name.name_id == ttf_parser::name_id::TYPOGRAPHIC_FAMILY || name.name_id == ttf_parser::name_id::FAMILY)
+                .find(|name| {
+                    let lang_str = format!("{:?}", name.language()).to_lowercase();
+                    is_chinese_lang_str(&lang_str) || is_chinese_lang_id(name.language_id)
+                })
+                .and_then(|name| parse_name_from_record(&name, file_stem));
             
             let postscript_name = face.names().into_iter()
                 .find(|name| name.name_id == ttf_parser::name_id::POST_SCRIPT_NAME)
@@ -829,14 +1047,25 @@ fn parse_font_extra_info(path: &PathBuf, face_index: u32) -> (bool, Option<Strin
                 .find(|name| name.name_id == ttf_parser::name_id::VERSION)
                 .and_then(|name| name.to_string());
             
-            (is_variable, preferred_family, family_zh, postscript_name, version)
+            (is_variable, parsed_family, family_zh, postscript_name, version)
         }
         Err(_) => (false, None, None, None, None)
     }
 }
 
+/// 计算文件 SHA-256 哈希
+fn calculate_file_hash(path: &str) -> Option<String> {
+    use sha2::{Sha256, Digest};
+    
+    let data = fs::read(path).ok()?;
+    let mut hasher = Sha256::new();
+    hasher.update(&data);
+    Some(format!("{:x}", hasher.finalize()))
+}
+
 /// 检测重复字体
 /// 分类检测：格式重复、版本重复、路径重复、名称重复
+/// 使用文件哈希确认是否为"真重复"
 /// 注意：TTC文件的多face不算重复，可变字体不参与检测
 #[tauri::command]
 pub fn detect_duplicates(fonts: Vec<FontInfo>) -> DuplicateReport {
@@ -845,13 +1074,14 @@ pub fn detect_duplicates(fonts: Vec<FontInfo>) -> DuplicateReport {
     let mut path_duplicates: Vec<DuplicateGroup> = Vec::new();
     let mut name_duplicates: Vec<DuplicateGroup> = Vec::new();
     
-    // 过滤：排除可变字体，且对于TTC文件只保留一个代表
+    // 第一步：过滤并构建字体列表
+    // 排除可变字体，且对于TTC文件只保留一个代表
     let mut unique_fonts: Vec<&FontInfo> = Vec::new();
     let mut seen_paths: std::collections::HashSet<String> = std::collections::HashSet::new();
     
     for font in &fonts {
-        // 排除可变字体
-        if font.is_variable {
+        // 排除可变字体（metadata 检测或文件名检测）
+        if font.is_variable || is_variable_font_from_path(&font.path) {
             continue;
         }
         // 对于同一个文件路径，只保留第一个（避免TTC文件多face被算作重复）
@@ -862,68 +1092,115 @@ pub fn detect_duplicates(fonts: Vec<FontInfo>) -> DuplicateReport {
         unique_fonts.push(font);
     }
     
-    // 按 (family, weight, is_italic) 分组
-    let mut groups: HashMap<(String, u16, bool), Vec<&FontInfo>> = HashMap::new();
+    // 第二步：计算所有字体的哈希，构建 DuplicateFontInfo
+    // 核心原则：只有哈希相同才是真重复
+    let font_infos: Vec<DuplicateFontInfo> = unique_fonts.iter()
+        .map(|f| {
+            let path = std::path::Path::new(&f.path);
+            let filename = path.file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let format_ext = path.extension()
+                .map(|e| e.to_string_lossy().to_uppercase())
+                .unwrap_or_else(|| f.format.clone());
+            
+            // 计算文件哈希
+            let file_hash = calculate_file_hash(&f.path);
+            
+            DuplicateFontInfo {
+                path: f.path.clone(),
+                filename,
+                version: f.version.clone(),
+                is_system: f.is_system,
+                file_size: f.file_size,
+                postscript_name: f.postscript_name.clone(),
+                format: format_ext,
+                file_hash,
+                is_true_duplicate: true,  // 按哈希分组的都是真重复
+            }
+        })
+        .collect();
     
-    for font in &unique_fonts {
-        let family_key = font.preferred_family.as_ref()
-            .unwrap_or(&font.family)
-            .clone();
-        
-        let key = (family_key, font.weight, font.is_italic);
-        groups.entry(key).or_default().push(font);
+    // 第三步：按哈希分组
+    // 只有哈希相同的字体才进入重复检测
+    let mut hash_groups: HashMap<String, Vec<&DuplicateFontInfo>> = HashMap::new();
+    
+    for info in &font_infos {
+        if let Some(ref hash) = info.file_hash {
+            hash_groups.entry(hash.clone()).or_default().push(info);
+        }
     }
     
-    // 分析每个分组
-    for ((family, weight, is_italic), font_list) in groups {
+    // 第四步：处理每个哈希组
+    // 同一哈希组内可能有多个字体（真重复），需要进一步分类
+    for (_hash, font_list) in hash_groups {
+        // 只有 2+ 个文件才是重复
         if font_list.len() < 2 {
             continue;
         }
         
-        // 构建字体详情列表
-        let dup_fonts: Vec<DuplicateFontInfo> = font_list.iter()
-            .map(|f| {
-                let path = std::path::Path::new(&f.path);
-                let filename = path.file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                // 使用文件扩展名作为format，更精确判断格式
-                let format_ext = path.extension()
-                    .map(|e| e.to_string_lossy().to_uppercase())
-                    .unwrap_or_else(|| f.format.clone());
-                DuplicateFontInfo {
-                    path: f.path.clone(),
-                    filename,
-                    version: f.version.clone(),
-                    is_system: f.is_system,
-                    file_size: f.file_size,
-                    postscript_name: f.postscript_name.clone(),
-                    format: format_ext,
-                }
-            })
+        // 获取原始 FontInfo 用于获取 family、weight 等信息
+        let path_to_font: HashMap<&str, &FontInfo> = unique_fonts.iter()
+            .map(|f| (f.path.as_str(), *f))
             .collect();
         
-        // 判断重复类型
-        let dup_type = classify_duplicate_type(&dup_fonts);
+        // 按 (family, weight, is_italic) 子分组
+        // 同一哈希可能对应同一字体的多个安装位置
+        let mut sub_groups: HashMap<(String, u16, bool), Vec<&DuplicateFontInfo>> = HashMap::new();
         
-        let (explanation, suggestion) = generate_duplicate_info(&dup_type, &dup_fonts);
+        for dup_font in &font_list {
+            if let Some(original_font) = path_to_font.get(dup_font.path.as_str()) {
+                let family_key = original_font.preferred_family.as_ref()
+                    .unwrap_or(&original_font.family)
+                    .clone();
+                let key = (family_key, original_font.weight, original_font.is_italic);
+                sub_groups.entry(key).or_default().push(*dup_font);
+            }
+        }
         
-        let group = DuplicateGroup {
-            dup_type: dup_type.clone(),
-            family: family.clone(),
-            weight,
-            is_italic,
-            fonts: dup_fonts,
-            explanation,
-            suggestion,
-        };
-        
-        // 按类型分类
-        match dup_type {
-            DuplicateType::Format => format_duplicates.push(group),
-            DuplicateType::Version => version_duplicates.push(group),
-            DuplicateType::Path => path_duplicates.push(group),
-            DuplicateType::Name => name_duplicates.push(group),
+        // 处理每个子组
+        for ((family, weight, is_italic), dup_fonts) in sub_groups {
+            if dup_fonts.len() < 2 {
+                continue;
+            }
+            
+            // 克隆以获取所有权
+            let dup_fonts: Vec<DuplicateFontInfo> = dup_fonts.into_iter()
+                .map(|df| DuplicateFontInfo {
+                    path: df.path.clone(),
+                    filename: df.filename.clone(),
+                    version: df.version.clone(),
+                    is_system: df.is_system,
+                    file_size: df.file_size,
+                    postscript_name: df.postscript_name.clone(),
+                    format: df.format.clone(),
+                    file_hash: df.file_hash.clone(),
+                    is_true_duplicate: true,
+                })
+                .collect();
+            
+            // 判断重复类型
+            let dup_type = classify_duplicate_type(&dup_fonts);
+            
+            let (explanation, suggestion) = generate_duplicate_info_with_hash(&dup_type, &dup_fonts);
+            
+            let group = DuplicateGroup {
+                dup_type: dup_type.clone(),
+                family: family.clone(),
+                weight,
+                is_italic,
+                fonts: dup_fonts,
+                explanation,
+                suggestion,
+            };
+            
+            // 按类型分类
+            match dup_type {
+                DuplicateType::Format => format_duplicates.push(group),
+                DuplicateType::Version => version_duplicates.push(group),
+                DuplicateType::Path => path_duplicates.push(group),
+                DuplicateType::Name => name_duplicates.push(group),
+            }
         }
     }
     
@@ -940,14 +1217,15 @@ pub fn detect_duplicates(fonts: Vec<FontInfo>) -> DuplicateReport {
     let name_count = name_duplicates.len();
     let total_count = format_count + version_count + path_count + name_count;
     
-    // 计算可节省空间（每个重复组保留一个，其他都算可节省）
+    // 计算可节省空间（哈希相同的都可以删除，保留一个）
     let savable_space: u64 = format_duplicates.iter()
         .chain(version_duplicates.iter())
         .chain(path_duplicates.iter())
         .chain(name_duplicates.iter())
         .map(|g| {
-            let max_size = g.fonts.iter().map(|f| f.file_size).max().unwrap_or(0);
-            g.fonts.iter().map(|f| f.file_size).sum::<u64>() - max_size
+            // 所有字体哈希相同，保留最小的一个
+            let min_size = g.fonts.iter().map(|f| f.file_size).min().unwrap_or(0);
+            g.fonts.iter().map(|f| f.file_size).sum::<u64>() - min_size
         })
         .sum();
     
@@ -965,6 +1243,120 @@ pub fn detect_duplicates(fonts: Vec<FontInfo>) -> DuplicateReport {
             savable_space,
         },
     }
+}
+
+/// 检测宽度变体关键词
+/// 用于区分 Condensed/Extended/Narrow 等不同宽度的字体变体
+fn detect_width_variant(path: &str) -> String {
+    let path_lower = path.to_lowercase();
+    
+    // 按优先级检测宽度关键词
+    // Condensed 系列
+    if path_lower.contains("condensedbold") || path_lower.contains("condensed-bold") {
+        return "CondensedBold".to_string();
+    }
+    if path_lower.contains("condensed") {
+        return "Condensed".to_string();
+    }
+    
+    // Extended 系列
+    if path_lower.contains("extendedbold") || path_lower.contains("extended-bold") {
+        return "ExtendedBold".to_string();
+    }
+    if path_lower.contains("extended") {
+        return "Extended".to_string();
+    }
+    
+    // Narrow 系列
+    if path_lower.contains("narrowbold") || path_lower.contains("narrow-bold") {
+        return "NarrowBold".to_string();
+    }
+    if path_lower.contains("narrow") {
+        return "Narrow".to_string();
+    }
+    
+    // Wide 系列
+    if path_lower.contains("wide") {
+        return "Wide".to_string();
+    }
+    
+    // SemiCondensed/SemiExtended
+    if path_lower.contains("semicondensed") || path_lower.contains("semi-condensed") {
+        return "SemiCondensed".to_string();
+    }
+    if path_lower.contains("semiextended") || path_lower.contains("semi-extended") {
+        return "SemiExtended".to_string();
+    }
+    
+    // ExtraCondensed/ExtraExtended
+    if path_lower.contains("extracondensed") || path_lower.contains("extra-condensed") {
+        return "ExtraCondensed".to_string();
+    }
+    if path_lower.contains("extraextended") || path_lower.contains("extra-extended") {
+        return "ExtraExtended".to_string();
+    }
+    
+    // 默认为普通宽度
+    "Normal".to_string()
+}
+
+/// 从文件名提取变体标识
+/// 用于区分同一字族的不同变体（如 Regular、ConRegular、ExBold、Light、Normal 等）
+/// 返回 (weight_variant, width_variant)
+/// weight_variant: 字重变体名（如 "Regular", "ConRegular", "ExBold", "Light", "Normal"）
+/// width_variant: 宽度变体名（如 "Condensed", "Normal"）
+fn extract_font_variant(path: &str) -> (String, String) {
+    let path_lower = path.to_lowercase();
+    
+    // 从文件名提取变体部分（最后一个下划线后、扩展名前）
+    let filename = std::path::Path::new(path)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
+    
+    // 移除扩展名
+    let name_without_ext = filename.rsplit_once('.')
+        .map(|(name, _)| name)
+        .unwrap_or(filename);
+    
+    // 提取最后一个下划线后的部分作为变体标识
+    let variant_part = name_without_ext.rsplit_once('_')
+        .map(|(_, variant)| variant)
+        .unwrap_or("Regular");
+    
+    let variant_lower = variant_part.to_lowercase();
+    
+    // 检测宽度变体
+    let width_variant = if variant_lower.contains("con") && !variant_lower.contains("bold") {
+        "Condensed".to_string()
+    } else if variant_lower.contains("ex") && !variant_lower.contains("bold") {
+        "Extended".to_string()
+    } else {
+        detect_width_variant(path)
+    };
+    
+    // 返回原始变体名和宽度变体
+    // 原始变体名用于区分不同字重
+    (variant_part.to_string(), width_variant)
+}
+
+/// 从文件名检测是否为可变字体
+/// 可变字体通常包含 [wght]、[wdth]、[slnt] 等轴标识
+fn is_variable_font_from_path(path: &str) -> bool {
+    let path_lower = path.to_lowercase();
+    
+    // 检测可变字体的命名模式
+    // 如：OpenSans[wght].ttf, OpenSans-Italic[wdth,wght].ttf
+    path_lower.contains("[wght]") ||
+    path_lower.contains("[wdth]") ||
+    path_lower.contains("[slnt]") ||
+    path_lower.contains("[ital]") ||
+    path_lower.contains("[opsz]") ||
+    // 也检测多轴组合
+    path_lower.contains("[wght,") ||
+    path_lower.contains("[wdth,") ||
+    path_lower.contains(",wght]") ||
+    path_lower.contains(",wdth]")
 }
 
 /// 判断重复类型
@@ -1035,19 +1427,24 @@ fn get_format_category(format: &str) -> String {
     format.to_string()
 }
 
-/// 生成重复字体的说明和建议
-fn generate_duplicate_info(dup_type: &DuplicateType, fonts: &[DuplicateFontInfo]) -> (String, String) {
+/// 生成重复字体的说明和建议（包含哈希验证信息）
+fn generate_duplicate_info_with_hash(dup_type: &DuplicateType, fonts: &[DuplicateFontInfo]) -> (String, String) {
     let explanation = dup_type.explanation().to_string();
     
-    let suggestion = match dup_type {
+    // 检查是否有真重复（哈希相同）
+    let true_dup_count = fonts.iter().filter(|f| f.is_true_duplicate).count();
+    
+    let base_suggestion = match dup_type {
         DuplicateType::Format => {
-            // 检查是否有 OTF 格式
-            let has_otf = fonts.iter().any(|f| {
+            // 检查格式类型
+            let has_modern = fonts.iter().any(|f| {
                 let fmt = f.format.to_lowercase();
-                fmt.contains("opentype") || fmt.contains("otf") || f.filename.to_lowercase().ends_with(".otf")
+                fmt.contains("opentype") || fmt.contains("otf") || 
+                fmt.contains("truetype") || fmt.contains("ttf") ||
+                f.filename.to_lowercase().ends_with(".otf") ||
+                f.filename.to_lowercase().ends_with(".ttf")
             });
             
-            // 检查是否有 Type1 格式（Ghostscript 依赖）
             let has_type1 = fonts.iter().any(|f| {
                 let fmt = f.format.to_lowercase();
                 fmt.contains("type1") || fmt.contains("t1") || 
@@ -1055,12 +1452,41 @@ fn generate_duplicate_info(dup_type: &DuplicateType, fonts: &[DuplicateFontInfo]
                 f.filename.to_lowercase().ends_with(".pfb")
             });
             
-            if has_otf && has_type1 {
-                "同时存在OTF（现代格式）和T1/PFB（Type1老格式）。OTF适用于日常显示，T1/PFB为系统打印功能依赖。建议：保留OTF用于日常使用，若需要打印功能请保留T1。"
-            } else if has_otf {
-                "建议保留OTF格式，这是现代应用的首选格式。"
-            } else if has_type1 {
-                "Type1是老格式，但系统打印功能依赖此字体，已禁止删除。"
+            // 检查来源
+            let all_system = fonts.iter().all(|f| f.is_system);
+            let all_user = fonts.iter().all(|f| !f.is_system);
+            let mixed_source = !all_system && !all_user;
+            
+            if has_modern && has_type1 {
+                if all_user {
+                    "用户字体同时存在现代格式（OTF/TTF）和旧格式（T1/PFB）。建议删除 T1/PFB 版本，保留 OTF/TTF。"
+                } else if all_system {
+                    "系统字体同时存在现代格式和旧格式。系统字体建议保留，如确需清理请在高级模式下操作。"
+                } else {
+                    // 混合来源
+                    let user_type1 = fonts.iter().any(|f| !f.is_system && {
+                        let fmt = f.format.to_lowercase();
+                        fmt.contains("type1") || fmt.contains("t1") || 
+                        f.filename.to_lowercase().ends_with(".t1") ||
+                        f.filename.to_lowercase().ends_with(".pfb")
+                    });
+                    if user_type1 {
+                        "用户目录的 T1/PFB 旧格式可安全删除。系统目录的字体建议保留。"
+                    } else {
+                        "建议保留现代格式（OTF/TTF），系统打印功能可能依赖旧格式。"
+                    }
+                }
+            } else if has_type1 && !has_modern {
+                // 仅有旧格式
+                if all_system {
+                    "系统核心字体（仅 Type1 格式）。不建议删除，可能导致系统功能异常。"
+                } else if all_user {
+                    "旧格式字体（T1/PFB），无现代格式替代。如无特殊排版需求可考虑转换或删除。"
+                } else {
+                    "仅存在 Type1 旧格式。建议保留系统目录版本，用户目录版本可按需删除。"
+                }
+            } else if has_modern {
+                "存在多种现代格式（OTF/TTF）。建议保留较新或质量更好的版本。"
             } else {
                 "建议保留较新或较常用的格式。"
             }
@@ -1090,7 +1516,15 @@ fn generate_duplicate_info(dup_type: &DuplicateType, fonts: &[DuplicateFontInfo]
         },
     };
     
-    (explanation, suggestion.to_string())
+    // 如果存在真重复，添加哈希验证信息
+    let suggestion = if true_dup_count > 0 {
+        format!("{} [已验证：{}个文件内容完全相同（哈希匹配），可安全删除]", 
+                base_suggestion, true_dup_count)
+    } else {
+        base_suggestion.to_string()
+    };
+    
+    (explanation, suggestion)
 }
 
 /// 比较版本号
@@ -2900,4 +3334,93 @@ pub fn mark_disclaimer_agreed(app_handle: tauri::AppHandle) -> Result<(), String
         .map_err(|e| format!("创建同意标识失败: {}", e))?;
     
     Ok(())
+}
+
+/// 获取平台名称（供前端判断操作系统）
+#[tauri::command]
+pub fn get_platform_name() -> String {
+    crate::platform::get_platform_name().to_string()
+}
+
+/// 获取平台能力（供前端动态渲染 UI）
+///
+/// 前端根据返回的能力配置决定显示哪些按钮和功能。
+/// 例如：Windows 下系统字体只读，不显示"禁用"按钮。
+#[tauri::command]
+pub fn get_platform_capabilities() -> crate::platform::PlatformCapabilities {
+    crate::platform::get_capabilities()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_try_fix_big5_name() {
+        // 测试文鼎細鋼筆行楷的名称数据
+        // 原始数据是 UTF-16BE 格式，但声明为 Big5 编码
+        // 实际数据: 文鼎細鋼筆行楷
+        let name_data: &[u8] = &[
+            0x00, 0xa4,  // 文
+            0x00, 0xe5,  // 鼎
+            0x00, 0xb9,  // 細
+            0x00, 0xa9,  // 鋼
+            0x00, 0xb2,  // 筆
+            0x00, 0xd3,  // 行
+            0x00, 0xbf,  // （Big5 第1字节）
+            0x00, 0xfb,  // 楷（Big5 第2字节）
+            0x00, 0xb5,  // （可能还有其他字符）
+            0x00, 0xa7,  // （可能还有其他字符）
+        ];
+        
+        let result = try_fix_big5_name(name_data);
+        assert!(result.is_some(), "应该成功解析 Big5 名称");
+        let name = result.unwrap();
+        // 检查是否包含中文字符（不是乱码）
+        let has_chinese = name.chars().any(|c| {
+            ('\u{4E00}'..='\u{9FFF}').contains(&c)
+        });
+        assert!(has_chinese, "解析结果应包含中文: {}", name);
+        println!("解析结果: {}", name);
+    }
+
+    #[test]
+    fn test_is_garbled_text() {
+        // 测试乱码检测
+        let garbled = "¤å¹©²Ó¿ûµ§¦æ·¢";
+        assert!(is_garbled_text(garbled), "应该检测到乱码");
+        
+        let normal = "文鼎細鋼筆行楷";
+        assert!(!is_garbled_text(normal), "正常中文不应被检测为乱码");
+    }
+
+    #[test]
+    fn test_parse_font_extra_info_arphic() {
+        // 测试解析文鼎細鋼筆行楷字体
+        let path = std::path::PathBuf::from("/home/buyike/.local/share/fonts/文鼎細鋼筆行楷/文鼎細鋼筆行楷.ttf");
+        if !path.exists() {
+            println!("跳过测试：字体文件不存在");
+            return;
+        }
+        
+        let (is_variable, parsed_family, family_zh, postscript_name, _version) = 
+            parse_font_extra_info(&path, 0);
+        
+        println!("is_variable: {}", is_variable);
+        println!("parsed_family: {:?}", parsed_family);
+        println!("family_zh: {:?}", family_zh);
+        println!("postscript_name: {:?}", postscript_name);
+        
+        // 验证解析结果
+        assert!(!is_variable, "文鼎細鋼筆行楷不是可变字体");
+        
+        if let Some(family) = &parsed_family {
+            // 应该包含中文，不是乱码
+            assert!(!is_garbled_text(family), "解析的名称不应该是乱码: {}", family);
+            println!("成功解析字体名称: {}", family);
+        } else {
+            // 如果没有解析到，使用文件名
+            println!("parsed_family 为 None，将使用文件名");
+        }
+    }
 }

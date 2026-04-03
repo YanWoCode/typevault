@@ -11,10 +11,12 @@ interface CardContextMenuProps {
   visible: boolean
   position: { x: number; y: number }
   font: FontInfo | null
+  isProtected?: boolean
   onClose: () => void
   onCopyName: (name: string) => void
   onCopyPath: (path: string) => void
   onExportFont?: (font: FontInfo) => void
+  onToggleProtect?: (font: FontInfo) => void
   onShowDetail?: (font: FontInfo) => void
   onResetWindow?: () => void
   onEnterMinMode?: () => void
@@ -24,10 +26,12 @@ export function CardContextMenu({
   visible,
   position,
   font,
+  isProtected = false,
   onClose,
   onCopyName,
   onCopyPath,
   onExportFont,
+  onToggleProtect,
   onShowDetail,
   onResetWindow,
   onEnterMinMode
@@ -94,6 +98,14 @@ export function CardContextMenu({
                 onClick={() => { onExportFont(font); onClose() }}
               >
                 导出字体
+              </div>
+            )}
+            {onToggleProtect && (
+              <div
+                className="context-menu-item"
+                onClick={() => { onToggleProtect(font); onClose() }}
+              >
+                {isProtected ? '取消保护' : '保护字体'}
               </div>
             )}
             {onShowDetail && (

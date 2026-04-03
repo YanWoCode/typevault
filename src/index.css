@@ -433,16 +433,7 @@ html.dark-mode {
   color: var(--primary);
 }
 
-/* 文字提示 */
-.tooltip {
-  background: var(--tooltip-bg);
-  color: var(--tooltip-text);
-  padding: 5px 6px;
-  border-radius: var(--radius-sm);
-  font: var(--font-caption);
-  white-space: nowrap;
-  pointer-events: none;
-}
+/* 文字提示 - 基础变量定义，实际样式在下方统一区域 */
 
 /* 迷你菜单（使用小面板样式） */
 .mini-tip-overlay {
@@ -1935,6 +1926,15 @@ html.dark-mode .about-link {
   color: var(--text-heading);
 }
 
+.duplicate-family-weight {
+  font-size: 11px;
+  color: var(--primary);
+  background: var(--bg-sidebar);
+  padding: 2px 6px;
+  border-radius: 3px;
+  margin-right: 8px;
+}
+
 .duplicate-family-count {
   font-size: 12px;
   color: var(--text-hint);
@@ -1958,6 +1958,20 @@ html.dark-mode .about-link {
 
 .duplicate-family-detail.expanded {
   display: block;
+}
+
+.duplicate-group-suggestion {
+  padding: 8px 12px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--hover);
+  border-radius: 4px;
+  line-height: 1.5;
+}
+
+.duplicate-group-suggestion strong {
+  color: var(--text);
 }
 
 .duplicate-files-table {
@@ -2116,6 +2130,12 @@ html.dark-mode .about-link {
   flex-wrap: wrap;
   gap: 8px;
   padding: 4px 0;
+}
+
+.settings-row-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .settings-item-inline {
@@ -2713,6 +2733,8 @@ html.dark-mode .action-btn-auto {
 }
 
 .nav-tooltip {
+  position: fixed;
+  left: 58px;
   transform: translateY(-50%);
   z-index: 1001;
 }
@@ -2764,17 +2786,26 @@ html.dark-mode .action-btn-auto {
   position: relative;
 }
 
-/* 右边上栏 - 92px */
+/* 右边上栏 */
 .main-top {
-  height: 92px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 8px 8px 16px;
+  padding: 8px 8px 0;
   background: var(--bg-primary);
   position: relative;
   overflow: visible;
+}
+
+/* 筛选栏隐藏时的底部间距 - 窗口模式 */
+.main-top.no-filter-bar {
+  padding-bottom: 16px;
+}
+
+/* 筛选栏隐藏时工具栏顶部间距 - 窗口模式 */
+.main-top.no-filter-bar .top-toolbar {
+  margin-top: 8px;
 }
 
 /* 第一行：拖拽区域 + 窗口控制按钮 */
@@ -2804,7 +2835,6 @@ html.dark-mode .action-btn-auto {
   align-items: center;
   gap: 16px;
   margin-top: 16px;
-  margin-bottom: 16px;
 }
 
 /* ========== 顶部工具栏 - 新方案 ========== */
@@ -3621,6 +3651,118 @@ html.dark-mode .action-btn-auto {
   color: var(--text-body);
 }
 
+/* ========== 筛选栏 - 内容区顶部 ========== */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  background: var(--bg-primary);
+  flex-shrink: 0;
+}
+
+.filter-bar-options {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.filter-bar-options::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-bar-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--text-body);
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+  position: relative;
+}
+
+.filter-bar-option:hover {
+  background: var(--bg-hover);
+}
+
+.filter-bar-option.active {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.filter-bar-option.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 2px;
+  background: var(--primary);
+  border-radius: 1px;
+}
+
+.filter-bar-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-body);
+}
+
+/* 筛选栏更多下拉 */
+.filter-bar-more {
+  position: relative;
+}
+
+.filter-bar-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  min-width: 80px;
+  overflow: hidden;
+}
+
+.filter-bar-dropdown-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-body);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.filter-bar-dropdown-item:hover {
+  background: var(--bg-hover);
+}
+
+.filter-bar-dropdown-item.active {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* 深色模式 */
+.app-layout.dark-mode .filter-bar {
+  background: var(--bg-primary);
+  border-bottom-color: var(--border);
+}
+
+.app-layout.dark-mode .filter-bar-option:hover {
+  background: var(--bg-hover);
+}
+
 /* 右边内容区 */
 .main-content {
   flex: 1;
@@ -4209,6 +4351,7 @@ html.dark-mode .action-btn-auto {
 
 /* 列表字体名称 - 用该字体渲染 */
 .list-font-name {
+  position: relative;
   width: 200px;
   max-width: 240px;
   min-width: 100px;
@@ -4682,6 +4825,7 @@ html.dark-mode .action-btn-auto {
 
 /* 字体名称 */
 .card-name {
+  position: relative;
   font-size: 14px;
   font-weight: 500;
   color: var(--text-body);
@@ -4704,6 +4848,48 @@ html.dark-mode .action-btn-auto {
 
 .card-name:hover {
   color: var(--primary);
+}
+
+/* 保护角标 - 卡片右上角三角形 */
+.font-card-simple > .protect-corner {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 12px 12px 0;
+  border-color: transparent var(--primary) transparent transparent;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* 列表视图中的保护角标 - 行右上角三角形 */
+.font-list-row > .protect-corner {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 8px 8px 0;
+  border-color: transparent var(--primary) transparent transparent;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* 最小模式保护角标 - 右上角三角形 */
+.font-card-min > .protect-corner {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 8px 8px 0;
+  border-color: transparent var(--primary) transparent transparent;
+  pointer-events: none;
+  z-index: 10;
 }
 
 /* 字重 */
@@ -4791,6 +4977,13 @@ html.dark-mode .action-btn-auto {
 .card-action-simple.disable-btn:hover {
   color: var(--warning);
   background: rgba(200, 150, 50, 0.08);
+}
+
+/* 禁用状态（Windows下系统字体） */
+.card-action-simple.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 /* 右边下栏 - 状态栏 */
@@ -11340,10 +11533,8 @@ body.dark-mode .dialog-close:hover {
 
 /* ========== 顶部栏 ========== */
 .app-layout.min-mode .main-top {
-  padding: 8px 16px 16px;
   height: auto;
   flex-direction: column;
-  gap: 8px;
 }
 
 /* 第一行：栏目图标 + 窗口控制 */
@@ -11430,9 +11621,13 @@ body.dark-mode .dialog-close:hover {
 /* 最小模式顶部栏 */
 .app-layout.min-mode .main-top.min-top {
   position: relative;
-  padding: 8px 16px;
+  padding: 8px 16px 0;
   height: auto;
-  gap: 8px;
+}
+
+/* 筛选栏隐藏时的底部间距 - 边框模式 */
+.app-layout.min-mode .main-top.no-filter-bar {
+  padding-bottom: 8px;
 }
 
 .app-layout.min-mode .window-ctrl-btn:hover {
@@ -11448,6 +11643,7 @@ body.dark-mode .dialog-close:hover {
 /* 第二行：工具栏（搜索框 + 字族开关） */
 .app-layout.min-mode .min-top .top-toolbar {
   padding: 0;
+  margin-top: 8px;
 }
 
 .app-layout.min-mode .min-top .toolbar-search-group {
@@ -11459,6 +11655,15 @@ body.dark-mode .dialog-close:hover {
 .app-layout.min-mode .top-row-first,
 .app-layout.min-mode .top-row-second {
   display: none;
+}
+
+/* ========== 筛选栏 ========== */
+.app-layout.min-mode .filter-bar {
+  padding: 8px 16px;
+}
+
+.app-layout.min-mode .filter-bar-options {
+  gap: 0;
 }
 
 /* ========== 卡片区域 ========== */
@@ -11484,6 +11689,7 @@ body.dark-mode .dialog-close:hover {
 
 /* 最小模式卡片样式 - 使用列表样式 */
 .font-card-min {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -11519,6 +11725,7 @@ body.dark-mode .dialog-close:hover {
 }
 
 .min-card-name {
+  position: relative;
   font-size: 14px;
   font-weight: 500;
   color: var(--text-primary);

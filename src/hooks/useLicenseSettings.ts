@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 
 const STORAGE_KEY = 'typevault_license_settings'
 
@@ -9,19 +9,17 @@ export type LicenseType = '免费' | '收费' | '未知'
  * 用户手动设置的版权信息会保存到 localStorage
  */
 export function useLicenseSettings() {
-  const [licenseSettings, setLicenseSettings] = useState<Record<string, LicenseType>>({})
-
-  // 从 localStorage 加载
-  useEffect(() => {
+  const [licenseSettings, setLicenseSettings] = useState<Record<string, LicenseType>>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
       if (saved) {
-        setLicenseSettings(JSON.parse(saved))
+        return JSON.parse(saved)
       }
     } catch (e) {
       console.error('Failed to load license settings:', e)
     }
-  }, [])
+    return {}
+  })
 
   // 保存到 localStorage
   const saveSettings = useCallback((settings: Record<string, LicenseType>) => {

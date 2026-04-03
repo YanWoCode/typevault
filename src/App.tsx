@@ -16,7 +16,7 @@ import {
   getLicenseStatus,
   filterFontsByScript, processFonts, translateWeight
 } from './utils/fontUtils'
-import type { FontInfo } from './types/font'
+import type { FontInfo, PlatformCapabilities } from './types/font'
 import { CloseIcon } from './components/ui/Icons'
 import {
   CardContextMenu,
@@ -33,12 +33,12 @@ import { showHelpWindow, showAboutWindow, showStatsWindow, showSettingsWindow, s
 // 导入重构后的组件
 import TopBar from './components/TopBar/TopBar'
 import PreviewSizeControl from './components/common/PreviewSizeControl'
-
+import FilterBar from './components/FilterBar/FilterBar'
 import FontList from './components/FontList/FontList'
 
 const appWindow = getCurrentWindow()
 
-// 窗口尺寸常量 - 修改此处会同步影响右键菜单的窗口/边栏模式
+// 窗口尺寸常量
 const WINDOW_SIZES = {
   normal: { width: 630, height: 690 },
   min: { width: 290, height: 648 }
@@ -50,9 +50,16 @@ function App() {
   
   // 最小模式 - 窗口宽度 < 575px 时自动激活
   const [minMode, setMinMode] = useState(false)
+  // 侧栏栏目固定顺序
+  const MIN_SIDEBAR_ORDER = ['系统', '用户', '收藏', '标签', '全部']
   const [minSidebarItems, setMinSidebarItems] = useState<string[]>(() => {
     const saved = localStorage.getItem('typevault_minSidebarItems')
-    return saved ? JSON.parse(saved) : ['全部', '用户', '收藏', '标签']
+    if (saved) {
+      const items = JSON.parse(saved)
+      // 按固定顺序排序
+      return MIN_SIDEBAR_ORDER.filter(item => items.includes(item))
+    }
+    return ['系统', '用户', '收藏', '标签']
   })
   
   // 监听窗口宽度变化 - 小于530px进入最小模式
@@ -86,19 +93,8 @@ function App() {
   const [selectedSecondary, setSelectedSecondary] = useState<string>('') // 语种选择
   const [selectedSource, setSelectedSource] = useState<string>('') // 来源选择（系统/用户）
   
-  // 侧边栏弹出面板状态
-  const [sidebarPopup, setSidebarPopup] = useState<{item: string, x: number, y: number} | null>(null)
-  const sidebarPopupRef = useRef<HTMLDivElement>(null)
-  
-  // 点击外部关闭侧边栏弹出面板
-  useClickOutside(
-    sidebarPopupRef,
-    !!sidebarPopup,
-    () => setSidebarPopup(null)
-  )
-  
   // 侧边栏名称提示
-  const [navTooltip, setNavTooltip] = useState<{text: string, x: number, y: number} | null>(null)
+  const [navTooltip, setNavTooltip] = useState<{text: string, y: number} | null>(null)
   
   // 搜索和字族
   // 搜索防抖
@@ -185,6 +181,16 @@ function App() {
     return localStorage.getItem('typevault_deleteEnabled') === 'true'
   })
 
+  // 属性栏显示开关
+  const [_showPropertyBar, setShowPropertyBar] = useState(() => {
+    return localStorage.getItem('typevault_showPropertyBar') === 'true'
+  })
+
+  // 筛选栏显示开关
+  const [showFilterBar, setShowFilterBar] = useState(() => {
+    return localStorage.getItem('typevault_showFilterBar') !== 'false' // 默认显示
+  })
+
   // 监听来自设置窗口的设置变更
   useEffect(() => {
     const unlisten = listenToMain<{ type: string; option?: string; value: unknown }>(
@@ -218,8 +224,18 @@ function App() {
           localStorage.setItem('typevault_deleteEnabled', String(newValue))
         } else if (data.type === 'minSidebarItems') {
           const newItems = data.value as string[]
-          setMinSidebarItems(newItems)
-          localStorage.setItem('typevault_minSidebarItems', JSON.stringify(newItems))
+          // 按固定顺序排序
+          const sortedItems = MIN_SIDEBAR_ORDER.filter(item => newItems.includes(item))
+          setMinSidebarItems(sortedItems)
+          localStorage.setItem('typevault_minSidebarItems', JSON.stringify(sortedItems))
+        } else if (data.type === 'showPropertyBar') {
+          const newValue = data.value as boolean
+          setShowPropertyBar(newValue)
+          localStorage.setItem('typevault_showPropertyBar', String(newValue))
+        } else if (data.type === 'showFilterBar') {
+          const newValue = data.value as boolean
+          setShowFilterBar(newValue)
+          localStorage.setItem('typevault_showFilterBar', String(newValue))
         } else if (data.type === 'oneClickAction') {
           const action = data.value as 'disable' | 'delete'
           if (action === 'disable') {
@@ -263,10 +279,10 @@ function App() {
   }, [alwaysOnTop])
   
   // 缓存是否存在（用于判断是否是首次安装/重新安装）
-  const [hasCache, setHasCache] = useState<boolean | null>(null) // null = 未检测, true = 有缓存, false = 无缓存
+  const [_hasCache, setHasCache] = useState<boolean | null>(null) // null = 未检测, true = 有缓存, false = 无缓存
   
   // 当前版本号
-  const CURRENT_VERSION = '0.8.0'
+  const CURRENT_VERSION = '0.9.0'
   
   // 清除所有 localStorage 数据（首次运行时调用）
   const clearAllLocalStorage = () => {
@@ -366,7 +382,8 @@ function App() {
       })
     }
   }
-  
+
+
   // 点击外部关闭下拉菜单
   useEffect(() => {
     if (!licenseDropdownOpen) return
@@ -421,6 +438,19 @@ function App() {
   const [fonts, setFonts] = useState<FontInfo[]>([])
   const [isLoading, setIsLoading] = useState(false)
   
+  // 平台能力探测（替代硬编码的 isWindows 判断）
+  const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null)
+  
+  // 获取平台能力
+  useEffect(() => {
+    invoke<PlatformCapabilities>('get_platform_capabilities')
+      .then(setCapabilities)
+      .catch(console.error)
+  }, [])
+  
+  // 兼容：从 capabilities 推导 isWindows（逐步移除硬编码判断）
+  const _isWindows = capabilities?.platform_name.includes('Windows') ?? false
+  
   // 已禁用的字体信息
   interface DisabledFontInfo {
     family: string
@@ -432,10 +462,18 @@ function App() {
   const [disabledFonts, setDisabledFonts] = useState<DisabledFontInfo[]>([])
   const [disabledSearchTerm, setDisabledSearchTerm] = useState('')  // 已禁用字体搜索
   const [showDisabledOnly, setShowDisabledOnly] = useState(false)  // 显示禁用字体列表
-  
+  const [protectedSearchTerm, setProtectedSearchTerm] = useState('')  // 已保护字体搜索
+  const [showProtectedOnly, setShowProtectedOnly] = useState(false)  // 显示保护字体列表
+
   // 收藏字体（familyKey集合）
   const [favoriteFonts, setFavoriteFonts] = useState<Set<string>>(() => {
     const saved = localStorage.getItem('typevault_favorites')
+    return saved ? new Set(JSON.parse(saved)) : new Set()
+  })
+  
+  // 保护字体（familyKey集合）- 防止误删
+  const [protectedFonts, setProtectedFonts] = useState<Set<string>>(() => {
+    const saved = localStorage.getItem('typevault_protectedFonts')
     return saved ? new Set(JSON.parse(saved)) : new Set()
   })
   
@@ -477,7 +515,7 @@ function App() {
         style: font.style,
         weight: font.weight,
         is_italic: font.is_italic,
-        variants: variants ? variants.map((v: any) => ({
+        variants: variants ? variants.map((v: FontInfo) => ({
           path: v.path,
           family: v.family,
           family_zh: v.family_zh,
@@ -541,7 +579,7 @@ function App() {
       }
     )
 
-    const unlistenClear = listenToMain<{}>(
+    const unlistenClear = listenToMain<void>(
       'compare-clear',
       () => {
         clearCompare()
@@ -560,6 +598,47 @@ function App() {
   useEffect(() => {
     localStorage.setItem('typevault_favorites', JSON.stringify([...favoriteFonts]))
   }, [favoriteFonts])
+  
+  // 保存保护字体到localStorage
+  useEffect(() => {
+    localStorage.setItem('typevault_protectedFonts', JSON.stringify([...protectedFonts]))
+  }, [protectedFonts])
+  
+  // 切换保护状态
+  const toggleProtect = (familyKey: string, font?: { preferred_family?: string | null; family?: string }) => {
+    setProtectedFonts(prev => {
+      const newSet = new Set(prev)
+      const preferredFamily = font?.preferred_family ?? null
+      const actualKey = preferredFamily || font?.family || familyKey
+      
+      // 检查是否已保护
+      const isProtected = newSet.has(actualKey) || newSet.has(familyKey) || (font?.family && newSet.has(font.family))
+      
+      if (isProtected) {
+        // 取消保护
+        newSet.delete(actualKey)
+        newSet.delete(familyKey)
+        if (font?.family) newSet.delete(font.family)
+        if (preferredFamily && preferredFamily !== actualKey) newSet.delete(preferredFamily)
+      } else {
+        // 添加保护
+        newSet.add(actualKey)
+        if (font?.family && font.family !== actualKey) {
+          newSet.add(font.family)
+        }
+      }
+      return newSet
+    })
+  }
+
+  // 检查字体是否被保护
+  const isFontProtected = (font: { preferred_family?: string | null; family: string }): boolean => {
+    const preferredFamily = font.preferred_family
+    const family = font.family
+    return protectedFonts.has(preferredFamily || family) ||
+           !!(preferredFamily && protectedFonts.has(preferredFamily)) ||
+           !!(family && protectedFonts.has(family))
+  }
   
   // 保存标签到localStorage
   useEffect(() => {
@@ -618,7 +697,7 @@ function App() {
     const saved = localStorage.getItem('typevault_scanReport')
     return saved ? JSON.parse(saved) : null
   })
-  const [duplicateReport, setDuplicateReport] = useState<{
+  const [_duplicateReport, setDuplicateReport] = useState<{
     total_count: number;
     stats: {
       format_count: number;
@@ -755,7 +834,7 @@ function App() {
   }, [])
   
   // 权限相关状态
-  const [permAction, setPermAction] = useState<'disable' | 'delete'>('disable')
+  const [permAction, _setPermAction] = useState<'disable' | 'delete'>('disable')
 
   // 字体选择对话框
   const [showFontSelectDialog, setShowFontSelectDialog] = useState(false)
@@ -777,6 +856,10 @@ function App() {
   const [pendingDeletePath, setPendingDeletePath] = useState<string | null>(null)
   const [pendingDeleteFont, setPendingDeleteFont] = useState<FontInfo | null>(null)
   
+  // 保护字体删除警告
+  const [showProtectedWarning, setShowProtectedWarning] = useState(false)
+  const [protectedDeleteFont, setProtectedDeleteFont] = useState<FontInfo | null>(null)
+  
   // 语言设置对话框
   const [showLangDialog, setShowLangDialog] = useState(false)
   
@@ -787,6 +870,18 @@ function App() {
       if (scripts.includes(s)) return s
     }
     return 'Other'
+  }
+  
+  // 获取字体的主语言标签（中文）
+  const getPrimaryScriptLabel = (scripts: string[]): string => {
+    const key = getPrimaryScript(scripts)
+    const scriptToLabel: Record<string, string> = {
+      'Chinese': '中文', 'Japanese': '日文', 'Korean': '韩文',
+      'Latin': '英文', 'Cyrillic': '俄语', 'Arabic': '阿拉伯',
+      'Hebrew': '希伯来', 'Greek': '希腊', 'Thai': '泰文',
+      'Tibetan': '藏文', 'Devanagari': '天城文', 'Other': '其他'
+    }
+    return scriptToLabel[key] || '其他'
   }
   
   // 可选语种（按数量动态显示）
@@ -803,20 +898,32 @@ function App() {
     { key: 'Tibetan', label: '藏文' },
     { key: 'Devanagari', label: '天城文' },
   ]
-  // 动态生成：只显示有数量的语言，按数量排序
-  const availableScripts = allScriptOptions
-    .filter(script => {
-      const count = fonts.filter(f => {
-        const primaryScript = getPrimaryScript(f.scripts || [])
-        return primaryScript === script.key
-      }).length
-      return count > 0
-    })
-    .sort((a, b) => {
-      const countA = fonts.filter(f => getPrimaryScript(f.scripts || []) === a.key).length
-      const countB = fonts.filter(f => getPrimaryScript(f.scripts || []) === b.key).length
-      return countB - countA
-    })
+  // 动态生成：中文固定第一位，其他按数量排序
+  const availableScripts = (() => {
+    const chineseOption = allScriptOptions.find(s => s.key === 'Chinese')
+    const otherOptions = allScriptOptions.filter(s => s.key !== 'Chinese')
+
+    // 检查中文是否有数量
+    const chineseCount = fonts.filter(f => getPrimaryScript(f.scripts || []) === 'Chinese').length
+
+    // 其他语言按数量排序
+    const sortedOthers = otherOptions
+      .filter(script => {
+        const count = fonts.filter(f => getPrimaryScript(f.scripts || []) === script.key).length
+        return count > 0
+      })
+      .sort((a, b) => {
+        const countA = fonts.filter(f => getPrimaryScript(f.scripts || []) === a.key).length
+        const countB = fonts.filter(f => getPrimaryScript(f.scripts || []) === b.key).length
+        return countB - countA
+      })
+
+    // 中文有数量时放在第一位
+    if (chineseOption && chineseCount > 0) {
+      return [chineseOption, ...sortedOthers]
+    }
+    return sortedOthers
+  })()
   
   const [selectedScripts, setSelectedScripts] = useState<string[]>(['Chinese', 'Latin'])
   
@@ -840,7 +947,20 @@ function App() {
   const removeTagFromFont = (fontPath: string, tagName: string) => {
     setFontTags(prev => {
       const currentTags = prev[fontPath] || []
-      return { ...prev, [fontPath]: currentTags.filter(t => t !== tagName) }
+      const newFontTags = { ...prev, [fontPath]: currentTags.filter(t => t !== tagName) }
+      
+      // 清理空标签
+      const usedTags = new Set<string>()
+      Object.values(newFontTags).forEach(tags => {
+        tags.forEach(tag => usedTags.add(tag))
+      })
+      const validTags = tags.filter(tag => usedTags.has(tag))
+      if (validTags.length !== tags.length) {
+        setTags(validTags)
+        localStorage.setItem('typevault_tags', JSON.stringify(validTags))
+      }
+      
+      return newFontTags
     })
   }
   
@@ -862,8 +982,8 @@ function App() {
   
   // 智能计算tooltip位置（优先上方，水平居中）
   const calculateTooltipPos = (elementRect: DOMRect, text: string) => {
-    const tooltipWidth = Math.min(text.length * 14 + 32, 400)  // 预估tooltip宽度，最大400
-    const tooltipHeight = 36  // tooltip高度
+    const tooltipWidth = Math.min(text.length * 12 + 24, 400)  // 预估tooltip宽度，最大400
+    const tooltipHeight = 28  // tooltip实际高度（padding 16px + font 12px）
     const gap = 8  // 与元素的间距
     
     // 水平居中
@@ -1156,24 +1276,31 @@ function App() {
     }
   }
 
-  // 一键禁用：直接执行禁用，不显示选择界面
+  // 一键禁用：先扫描获取最新数据，再执行禁用
   const handleOneClickDisable = async () => {
     setIsDisabling(true)
     try {
+      // 先执行静默扫描，获取最新的字体数据
+      await scanFonts(true)
+
+      // 扫描完成后获取可禁用字体
       const fonts = await invoke<FontInfo[]>('get_disableable_fonts')
-      if (!fonts || fonts.length === 0) {
+      // 过滤掉保护字体
+      const fontsToDisable = fonts.filter(f => !isFontProtected(f))
+
+      if (!fontsToDisable || fontsToDisable.length === 0) {
         setDisableResult({
           success: true,
           message: '恭喜！您系统中的字体都是有用字体，无需禁用。\n\n每个字体都在正常使用中，系统处于最佳状态。'
         })
         setShowResultDialog(true)
       } else {
-        const paths = fonts.map(f => f.path)
+        const paths = fontsToDisable.map(f => f.path)
         await invoke<string>('batch_disable_fonts', { paths })
         // 从内存中移除被禁用的字体
         setFonts(prev => prev.filter(f => !paths.includes(f.path)))
         // 更新已禁用列表
-        const newDisabledFonts = fonts.map(f => ({
+        const newDisabledFonts = fontsToDisable.map(f => ({
           family: f.family,
           family_zh: f.family_zh,
           style: f.style,
@@ -1181,17 +1308,12 @@ function App() {
           file_name: f.file_name
         }))
         setDisabledFonts(prev => [...prev, ...newDisabledFonts])
-        const familyCount = new Set(fonts.map(f => f.family)).size
+        const familyCount = new Set(fontsToDisable.map(f => f.family)).size
         setDisableResult({
           success: true,
-          message: `已禁用 ${fonts.length} 个字体（${familyCount} 族）`
+          message: `已禁用 ${fontsToDisable.length} 个字体（${familyCount} 族）`
         })
         setShowResultDialog(true)
-        
-        // 一键禁用后执行静默扫描，不弹出统计面板
-        setTimeout(async () => {
-          await scanFonts(true)
-        }, 500)
       }
     } catch (e) {
       console.error('一键禁用失败:', e)
@@ -1250,7 +1372,7 @@ function App() {
   }
   
   // 进入字体选择阶段
-  const handleProceedToSelect = async (preSelectedPaths?: Set<string>) => {
+  const _handleProceedToSelect = async (preSelectedPaths?: Set<string>) => {
     setIsDisabling(true)
     try {
       // 获取可禁用的字体列表
@@ -1313,6 +1435,12 @@ function App() {
   // 单个字体禁用
   // 请求禁用确认
   const confirmDisableFont = (path: string, font?: FontInfo) => {
+    // 检查是否是保护字体
+    if (font && isFontProtected(font)) {
+      setProtectedDeleteFont(font)
+      setShowProtectedWarning(true)
+      return
+    }
     setPendingDisablePath(path)
     setPendingDisableFont(font || null)
     setShowDisableConfirm(true)
@@ -1321,6 +1449,12 @@ function App() {
   // 单个字体删除
   // 请求删除确认
   const confirmDeleteFont = (path: string, font?: FontInfo) => {
+    // 检查是否是保护字体
+    if (font && isFontProtected(font)) {
+      setProtectedDeleteFont(font)
+      setShowProtectedWarning(true)
+      return
+    }
     setPendingDeletePath(path)
     setPendingDeleteFont(font || null)
     setShowDeleteConfirm(true)
@@ -1529,7 +1663,7 @@ function App() {
   )
   
   // 视图模式：卡片 / 列表
-  const [viewMode, setViewMode] = useState<'card' | 'list'>(() => {
+  const [viewMode, _setViewMode] = useState<'card' | 'list'>(() => {
     const saved = localStorage.getItem('typevault_viewMode')
     return (saved === 'list' ? 'list' : 'card') as 'card' | 'list'
   })
@@ -1571,7 +1705,7 @@ function App() {
   }
 
   // 一级栏目点击
-  const handlePrimaryClick = (name: string, e?: React.MouseEvent) => {
+  const handlePrimaryClick = (name: string, _e?: React.MouseEvent) => {
     setShowDisabledOnly(false)
 
     if (name === '全部') {
@@ -1579,7 +1713,6 @@ function App() {
       setSelectedSource('')
       setSelectedPrimary('全部')
       setSelectedType('primary')
-      setSidebarPopup(null)
     } else if (name === '系统' || name === '用户' || name === '收藏' || name === '标签') {
       // 点击一级栏目：直接筛选该类别全部
       setSelectedSource(name)
@@ -1588,45 +1721,6 @@ function App() {
       setSelectedType('primary')
     }
     setNavTooltip(null)
-    setSidebarPopup(null)
-  }
-
-  // 侧边栏悬浮显示弹出面板
-  const handleSidebarHover = (name: string, e: React.MouseEvent) => {
-    if (name === '全部') {
-      // "全部"显示提示文字
-      const target = e.currentTarget as HTMLElement
-      const rect = target.getBoundingClientRect()
-      setNavTooltip({
-        text: name,
-        x: rect.right + 8,
-        y: rect.top + rect.height / 2
-      })
-    } else {
-      // 其他栏目显示弹出面板
-      const rect = e.currentTarget.getBoundingClientRect()
-      setSidebarPopup({
-        item: name,
-        x: 58,
-        y: rect.top
-      })
-    }
-  }
-
-  const handleSidebarLeave = (name: string) => {
-    if (name === '全部') {
-      setNavTooltip(null)
-    }
-    // 弹出面板由 useClickOutside 处理关闭
-  }
-
-  // 弹出面板项目点击
-  const handlePopupItemClick = (primaryItem: string, scriptName: string) => {
-    setSelectedPrimary('全部')
-    setSelectedSource(primaryItem)
-    setSelectedType('secondary')
-    setSelectedSecondary(selectedSecondary === scriptName ? '' : scriptName)
-    setSidebarPopup(null)
   }
 
   // 一级栏目右键
@@ -1676,7 +1770,7 @@ function App() {
     setEditValue(tags[index])
   }
 
-  const handleTagBlur = (index: number) => {
+  const _handleTagBlur = (index: number) => {
     if (editValue.trim()) {
       const newTags = [...tags]
       newTags[index] = editValue.trim()
@@ -1750,7 +1844,7 @@ function App() {
     'Latin': '英文', 'Cyrillic': '俄语', 'Arabic': '阿拉伯',
     'Greek': '希腊', 'Tibetan': '藏文'
   }
-  const scriptOptions = [...selectedScripts.map(s => scriptLabelMap[s] || s), '其他']
+  const _scriptOptions = [...selectedScripts.map(s => scriptLabelMap[s] || s), '其他']
   
   // 检查字体是否被收藏的辅助函数（与 FontList 中的逻辑保持一致）
   const isFontFavorite = (font: FontInfo): boolean => {
@@ -1765,12 +1859,6 @@ function App() {
   const _favoriteCategories = fontCategories.filter(cat => 
     favoriteFontsList.some(f => getFontCategory(f) === cat)
   )
-  
-  // 弹出面板数据 - 系统/用户的语种选项
-  const popupData: Record<string, string[]> = {
-    '系统': scriptOptions,
-    '用户': scriptOptions
-  }
 
   // 统计辅助函数：根据 familyMode 决定统计方式
   const countFonts = (fontList: FontInfo[]): number => {
@@ -1811,7 +1899,7 @@ function App() {
   // 使用 useMemo 缓存筛选和处理结果，优化性能
   const processedFonts = useMemo(() => {
     let filtered = fonts
-    
+
     // 根据一级栏目筛选
     if (selectedPrimary === '收藏') {
       filtered = fonts.filter(isFontFavorite)
@@ -1833,13 +1921,36 @@ function App() {
           return fontTagList.length > 0
         })
       }
+    } else if (selectedPrimary === '系统') {
+      // 系统字体
+      filtered = fonts.filter(f => f.is_system)
+      if (selectedSecondary === '__other__') {
+        // "其他"：筛选被隐藏的语种（第5个及之后的语种）
+        const hiddenScriptLabels = availableScripts.slice(4).map(s => s.label)
+        filtered = filtered.filter(f => hiddenScriptLabels.includes(getPrimaryScriptLabel(f.scripts || [])))
+      } else if (selectedSecondary) {
+        filtered = filterFontsByScript(filtered, selectedSecondary)
+      }
+    } else if (selectedPrimary === '用户') {
+      // 用户字体
+      filtered = fonts.filter(f => !f.is_system)
+      if (selectedSecondary === '__other__') {
+        const hiddenScriptLabels = availableScripts.slice(4).map(s => s.label)
+        filtered = filtered.filter(f => hiddenScriptLabels.includes(getPrimaryScriptLabel(f.scripts || [])))
+      } else if (selectedSecondary) {
+        filtered = filterFontsByScript(filtered, selectedSecondary)
+      }
     } else if (selectedPrimary === '全部') {
+      // 全部字体（可能带来源筛选）
       if (selectedSource === '系统') {
         filtered = fonts.filter(f => f.is_system)
       } else if (selectedSource === '用户') {
         filtered = fonts.filter(f => !f.is_system)
       }
-      if (selectedSecondary) {
+      if (selectedSecondary === '__other__') {
+        const hiddenScriptLabels = availableScripts.slice(4).map(s => s.label)
+        filtered = filtered.filter(f => hiddenScriptLabels.includes(getPrimaryScriptLabel(f.scripts || [])))
+      } else if (selectedSecondary) {
         filtered = filterFontsByScript(filtered, selectedSecondary)
       }
     }
@@ -1855,7 +1966,7 @@ function App() {
     }
     
     return processFonts(filtered, familyMode, sortMode)
-  }, [fonts, selectedPrimary, selectedSecondary, selectedSource, selectedType, favoriteFonts, tags, fontTags, debouncedSearch, familyMode, sortMode])
+  }, [fonts, selectedPrimary, selectedSecondary, selectedSource, selectedType, favoriteFonts, protectedFonts, tags, fontTags, debouncedSearch, familyMode, sortMode])
 
   return (
     <div 
@@ -1873,230 +1984,79 @@ function App() {
           
           {/* 一级栏目 - 图标模式，分组显示 */}
           <div className="sidebar-nav">
-            {/* 分组1：全部 */}
+            {/* 分组1：所有 */}
             <div className="nav-group">
-              <div 
+              <div
                 className={`nav-item${selectedPrimary === '全部' && !selectedSource ? ' active' : ''}`}
                 onClick={() => handlePrimaryClick('全部')}
-                onMouseEnter={(e) => handleSidebarHover('全部', e)}
-                onMouseLeave={() => handleSidebarLeave('全部')}
+                onMouseEnter={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  setNavTooltip({ text: '所有', y: rect.top + rect.height / 2 })
+                }}
+                onMouseLeave={() => setNavTooltip(null)}
               >
                 <span className="nav-text"><NavIcon name="全部" /></span>
               </div>
             </div>
-            
+
             {/* 分组2：来源 */}
             <div className="nav-group">
-              <div 
-                className={`nav-item${selectedSource === '系统' ? ' active' : ''}`}
+              <div
+                className={`nav-item${selectedPrimary === '系统' ? ' active' : ''}`}
                 onClick={(e) => handlePrimaryClick('系统', e)}
-                onMouseEnter={(e) => handleSidebarHover('系统', e)}
-                onMouseLeave={() => handleSidebarLeave('系统')}
+                onMouseEnter={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  setNavTooltip({ text: '系统', y: rect.top + rect.height / 2 })
+                }}
+                onMouseLeave={() => setNavTooltip(null)}
               >
                 <span className="nav-text"><NavIcon name="系统" /></span>
               </div>
-              <div 
-                className={`nav-item${selectedSource === '用户' ? ' active' : ''}`}
+              <div
+                className={`nav-item${selectedPrimary === '用户' ? ' active' : ''}`}
                 onClick={(e) => handlePrimaryClick('用户', e)}
-                onMouseEnter={(e) => handleSidebarHover('用户', e)}
-                onMouseLeave={() => handleSidebarLeave('用户')}
+                onMouseEnter={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  setNavTooltip({ text: '用户', y: rect.top + rect.height / 2 })
+                }}
+                onMouseLeave={() => setNavTooltip(null)}
               >
                 <span className="nav-text"><NavIcon name="用户" /></span>
               </div>
             </div>
-            
+
             {/* 分组3：自定义 */}
             <div className="nav-group">
-              <div 
-                className={`nav-item${selectedType === 'primary' && selectedPrimary === '收藏' ? ' active' : ''}`}
+              <div
+                className={`nav-item${selectedPrimary === '收藏' ? ' active' : ''}`}
                 onClick={(e) => handlePrimaryClick('收藏', e)}
-                onMouseEnter={(e) => handleSidebarHover('收藏', e)}
-                onMouseLeave={() => handleSidebarLeave('收藏')}
+                onMouseEnter={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  setNavTooltip({ text: '收藏', y: rect.top + rect.height / 2 })
+                }}
+                onMouseLeave={() => setNavTooltip(null)}
               >
                 <span className="nav-text"><NavIcon name="收藏" /></span>
               </div>
-              <div 
-                className={`nav-item${selectedType === 'primary' && selectedPrimary === '标签' ? ' active' : ''}`}
+              <div
+                className={`nav-item${selectedPrimary === '标签' ? ' active' : ''}`}
                 onClick={(e) => handlePrimaryClick('标签', e)}
-                onMouseEnter={(e) => handleSidebarHover('标签', e)}
-                onMouseLeave={() => handleSidebarLeave('标签')}
+                onMouseEnter={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  setNavTooltip({ text: '标签', y: rect.top + rect.height / 2 })
+                }}
+                onMouseLeave={() => setNavTooltip(null)}
               >
                 <span className="nav-text"><NavIcon name="标签" /></span>
               </div>
             </div>
           </div>
         
-        {/* 弹出面板 */}
-        {sidebarPopup && (
-          <div 
-            ref={sidebarPopupRef}
-            className="popup sidebar-popup"
-            style={{ left: sidebarPopup.x, top: sidebarPopup.y }}
-          >
-            {sidebarPopup.item === '收藏' ? (
-              // 收藏的二级菜单：全部 + 字体分类
-              <>
-                {(() => {
-                  const favFonts = fonts.filter(isFontFavorite)
-                  const totalCount = countFonts(favFonts)
-                  const isActive = selectedPrimary === '收藏' && !selectedSecondary
-                  return (
-                    <div
-                      key="全部"
-                      className={`sidebar-popup-item${isActive ? ' active' : ''}`}
-                      onClick={() => {
-                        setSelectedPrimary('收藏')
-                        setSelectedSecondary('')
-                        setSelectedSource('')
-                        setSelectedType('primary')
-                        setSidebarPopup(null)
-                      }}
-                    >
-                      <span>全部</span>
-                      <span className="sidebar-popup-count">{totalCount}{countUnit}</span>
-                    </div>
-                  )
-                })()}
-                {fontCategories.map((cat) => {
-                  const isActive = selectedPrimary === '收藏' && selectedSecondary === cat
-                  const catFonts = fonts.filter(f => isFontFavorite(f) && getFontCategory(f) === cat)
-                  const count = countFonts(catFonts)
-                  // 过滤掉数量为0的分类
-                  if (count === 0) return null
-                  return (
-                    <div
-                      key={cat}
-                      className={`sidebar-popup-item${isActive ? ' active' : ''}`}
-                      onClick={() => {
-                        setSelectedPrimary('收藏')
-                        setSelectedSecondary(cat)
-                        setSelectedSource('')
-                        setSelectedType('primary')
-                        setSidebarPopup(null)
-                      }}
-                    >
-                      <span>{cat}</span>
-                      <span className="sidebar-popup-count">{count}{countUnit}</span>
-                    </div>
-                  )
-                })}
-              </>
-            ) : sidebarPopup.item === '标签' ? (
-              // 标签的二级菜单：全部 + 标签列表
-              <>
-                {(() => {
-                  const taggedFonts = fonts.filter(f => {
-                    const fontTagList = fontTags[f.path] || []
-                    return fontTagList.length > 0
-                  })
-                  const totalCount = countFonts(taggedFonts)
-                  const isActive = selectedPrimary === '标签' && !selectedSecondary
-                  return (
-                    <div
-                      key="全部"
-                      className={`sidebar-popup-item${isActive ? ' active' : ''}`}
-                      onClick={() => {
-                        setSelectedPrimary('标签')
-                        setSelectedSecondary('')
-                        setSelectedSource('')
-                        setSelectedType('primary')
-                        setSidebarPopup(null)
-                      }}
-                    >
-                      <span>全部</span>
-                      <span className="sidebar-popup-count">{totalCount}{countUnit}</span>
-                    </div>
-                  )
-                })()}
-                {tags.length === 0 ? (
-                  <div className="sidebar-popup-item disabled">
-                    <span>暂无标签</span>
-                  </div>
-                ) : (
-                  tags.map((tag) => {
-                    const isActive = selectedPrimary === '标签' && selectedSecondary === tag
-                    const tagFonts = fonts.filter(f => {
-                      const fontTagList = fontTags[f.path] || []
-                      return fontTagList.includes(tag)
-                    })
-                    const count = countFonts(tagFonts)
-                    // 过滤掉数量为0的标签
-                    if (count === 0) return null
-                    return (
-                      <div
-                        key={tag}
-                        className={`sidebar-popup-item${isActive ? ' active' : ''}`}
-                        onClick={() => {
-                          setSelectedPrimary('标签')
-                          setSelectedSecondary(tag)
-                          setSelectedSource('')
-                          setSelectedType('primary')
-                          setSidebarPopup(null)
-                        }}
-                      >
-                        <span>{tag}</span>
-                        <span className="sidebar-popup-count">{count}{countUnit}</span>
-                      </div>
-                    )
-                  })
-                )}
-              </>
-            ) : (
-              // 系统/用户的二级菜单：全部 + 语种选项
-              <>
-                {(() => {
-                  const sourceFonts = sidebarPopup.item === '系统'
-                    ? fonts.filter(f => f.is_system)
-                    : fonts.filter(f => !f.is_system)
-                  const totalCount = countFonts(sourceFonts)
-                  const isActive = selectedSource === sidebarPopup.item && !selectedSecondary
-                  return (
-                    <div
-                      key="全部"
-                      className={`sidebar-popup-item${isActive ? ' active' : ''}`}
-                      onClick={() => {
-                        setSelectedPrimary('全部')
-                        setSelectedSecondary('')
-                        setSelectedSource(sidebarPopup.item)
-                        setSelectedType('secondary')
-                        setSidebarPopup(null)
-                      }}
-                    >
-                      <span>全部</span>
-                      <span className="sidebar-popup-count">{totalCount}{countUnit}</span>
-                    </div>
-                  )
-                })()}
-                {popupData[sidebarPopup.item]?.map((script) => {
-                  const isActive = selectedSource === sidebarPopup.item && selectedSecondary === script
-                  // 计算数量
-                  const sourceFonts = sidebarPopup.item === '系统'
-                    ? fonts.filter(f => f.is_system)
-                    : fonts.filter(f => !f.is_system)
-                  const scriptFonts = filterFontsByScript(sourceFonts, script)
-                  const count = countFonts(scriptFonts)
-
-                  return (
-                    <div
-                      key={script}
-                      className={`sidebar-popup-item${isActive ? ' active' : ''}`}
-                      onClick={() => handlePopupItemClick(sidebarPopup.item, script)}
-                    >
-                      <span>{script}</span>
-                      <span className="sidebar-popup-count">{count}{countUnit}</span>
-                    </div>
-                  )
-                })}
-              </>
-            )} 
-          </div>
-        )}
-        
         {/* 名称提示 */}
-        {navTooltip && !sidebarPopup && (
-          <div 
+        {navTooltip && (
+          <div
             className="nav-tooltip"
-            style={{ left: navTooltip.x, top: navTooltip.y }}
+            style={{ top: navTooltip.y }}
           >
             {navTooltip.text}
           </div>
@@ -2132,10 +2092,13 @@ function App() {
           </button>
           {/* 设置菜单 */}
           <div className="btn-wrapper">
-            <button 
-              className="footer-icon-btn" 
+            <button
+              className="footer-icon-btn"
               onClick={() => { setShowSettingsMenu(!showSettingsMenu); setNavTooltip(null); }}
-              onMouseEnter={(e) => { setNavTooltip({ text: '菜单', x: e.currentTarget.getBoundingClientRect().right + 8, y: e.currentTarget.getBoundingClientRect().top }); } }
+              onMouseEnter={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect()
+                setNavTooltip({ text: '菜单', y: rect.top + rect.height / 2 })
+              }}
               onMouseLeave={() => setNavTooltip(null)}
             >
               {/* 设置图标：完整三横线 */}
@@ -2156,7 +2119,8 @@ function App() {
                     previewText,
                     fontSize,
                     deleteEnabled,
-                    minSidebarItems
+                    minSidebarItems,
+                    showFilterBar
                   });
                 }}>
                   设置
@@ -2201,9 +2165,10 @@ function App() {
           minSidebarItems={minSidebarItems}
           selectedPrimary={selectedPrimary}
           selectedSource={selectedSource}
+          showFilterBar={showFilterBar}
           onNavClick={(name) => {
             if (name === '用户' || name === '系统') {
-              setSelectedPrimary('全部')
+              setSelectedPrimary(name)
               setSelectedSource(name)
               setSelectedSecondary('')
               setSelectedType('secondary')
@@ -2215,6 +2180,23 @@ function App() {
             }
           }}
         />
+
+        {/* 筛选栏 - 根据侧栏选择显示二级筛选 */}
+        {showFilterBar && (
+          <FilterBar
+            selectedPrimary={selectedPrimary}
+            selectedSecondary={selectedSecondary}
+            selectedSource={selectedSource}
+            onSecondaryChange={setSelectedSecondary}
+            fonts={fonts}
+            tags={tags}
+            availableScripts={availableScripts}
+            isFontFavorite={isFontFavorite}
+            showDisabledOnly={showDisabledOnly}
+            showProtectedOnly={showProtectedOnly}
+            minMode={minMode}
+          />
+        )}
 
         {/* 内容区 */}
         <div className="main-content">
@@ -2241,13 +2223,13 @@ function App() {
                     const userLicense = licenseSettings[font.path]
                     const license = userLicense || getLicenseStatus(font)
                     const isSelected = selectedFonts.has(font.path)
-                    
+
                     return (
                       <tr key={font.path || index}>
                         <td style={{ fontFamily: `"${font.family}"` }}>{displayName}</td>
                         <td>{weightName}</td>
                         <td>
-                          <span 
+                          <span
                             className="card-tag license-tag clickable"
                             tabIndex={0}
                             onClick={(e) => e.stopPropagation()}
@@ -2276,7 +2258,93 @@ function App() {
                           </span>
                         </td>
                         <td>
-                          <span 
+                          <span
+                            className={`disabled-checkbox ${isSelected ? 'checked' : ''}`}
+                            onClick={() => {
+                              const newSet = new Set(selectedFonts)
+                              if (isSelected) {
+                                newSet.delete(font.path)
+                              } else {
+                                newSet.add(font.path)
+                              }
+                              setSelectedFonts(newSet)
+                            }}
+                          >
+                            {isSelected && (
+                              <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M2 6l3 3 5-6"/>
+                              </svg>
+                            )}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : showProtectedOnly ? (
+            /* 已保护字体列表 */
+            <div className="disabled-font-list-container">
+              <table className="help-table">
+                <thead>
+                  <tr>
+                    <th>名称</th>
+                    <th>字重</th>
+                    <th>授权</th>
+                    <th>选择</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fonts.filter(font => {
+                    if (!isFontProtected(font)) return false
+                    if (!protectedSearchTerm.trim()) return true
+                    const searchLower = protectedSearchTerm.toLowerCase()
+                    return (font.family_zh || font.family).toLowerCase().includes(searchLower)
+                  }).map((font, index) => {
+                    const displayName = font.family_zh || font.family
+                    // CSS font-family 优先使用 preferred_family
+                    const cssFontFamily = font.preferred_family || font.family
+                    const weightName = translateWeight(font.style || 'Regular')
+                    const userLicense = licenseSettings[font.path]
+                    const license = userLicense || getLicenseStatus(font)
+                    const isSelected = selectedFonts.has(font.path)
+
+                    return (
+                      <tr key={font.path || index}>
+                        <td style={{ fontFamily: `"${cssFontFamily}"` }}>{displayName}</td>
+                        <td>{weightName}</td>
+                        <td>
+                          <span
+                            className="card-tag license-tag clickable"
+                            tabIndex={0}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {license}
+                            <div className="popup license-dropdown-popup">
+                              <div
+                                className={`popup-item${license === '免费' ? ' active' : ''}`}
+                                onClick={(e) => { e.stopPropagation(); setLicense(font.path, '免费'); }}
+                              >
+                                免费
+                              </div>
+                              <div
+                                className={`popup-item${license === '收费' ? ' active' : ''}`}
+                                onClick={(e) => { e.stopPropagation(); setLicense(font.path, '收费'); }}
+                              >
+                                收费
+                              </div>
+                              <div
+                                className={`popup-item${license === '未知' ? ' active' : ''}`}
+                                onClick={(e) => { e.stopPropagation(); setLicense(font.path, '未知'); }}
+                              >
+                                未知
+                              </div>
+                            </div>
+                          </span>
+                        </td>
+                        <td>
+                          <span
                             className={`disabled-checkbox ${isSelected ? 'checked' : ''}`}
                             onClick={() => {
                               const newSet = new Set(selectedFonts)
@@ -2323,6 +2391,8 @@ function App() {
               onSetWeightDropdownUp={setWeightDropdownUp}
               favoriteFonts={favoriteFonts}
               onToggleFavorite={toggleFavorite}
+              protectedFonts={protectedFonts}
+              onToggleProtect={toggleProtect}
               compareFonts={compareFonts}
               onToggleCompare={handleToggleCompare}
               fontTags={fontTags}
@@ -2335,6 +2405,7 @@ function App() {
               onDisable={(font) => confirmDisableFont(font.path, font)}
               onDelete={(font) => confirmDeleteFont(font.path, font)}
               deleteEnabled={deleteEnabled}
+              capabilities={capabilities}
               onShowDetail={(font) => {
                 showFontDetailWindow({
                   ...font,
@@ -2408,6 +2479,7 @@ function App() {
                 onClick={() => {
                   setSelectedFonts(new Set())
                   setDisabledSearchTerm('')
+                  setShowProtectedOnly(false)
                   updateDisabledPopupPos()
                   setShowDisabledOnly(!showDisabledOnly)
                 }}
@@ -2415,6 +2487,21 @@ function App() {
                 <span className="status-label">已禁用</span>
                 <span className="status-value">{familyMode ? new Set(disabledFonts.map(f => f.family)).size : disabledFonts.length}{countUnit}</span>
               </div>
+              {protectedFonts.size > 0 && (
+                <div
+                  className="status-item clickable"
+                  onClick={() => {
+                    setSelectedFonts(new Set())
+                    setProtectedSearchTerm('')
+                    setShowDisabledOnly(false)
+                    updateDisabledPopupPos()
+                    setShowProtectedOnly(!showProtectedOnly)
+                  }}
+                >
+                  <span className="status-label">已保护</span>
+                  <span className="status-value">{protectedFonts.size}</span>
+                </div>
+              )}
             </div>
             
             {/* 右侧：应用信息 */}
@@ -2429,7 +2516,7 @@ function App() {
               >
                 TypeVault 字匣
               </a>
-              <span className="status-version">v0.8.0</span>
+              <span className="status-version">v0.9.0</span>
               <span className="status-divider">|</span>
               <a 
                 className="status-app-name" 
@@ -2513,6 +2600,88 @@ function App() {
           <button
             className="action-item btn-radius-right"
             onClick={() => setShowDisabledOnly(false)}
+          >
+            关闭
+          </button>
+        </div>
+      )}
+
+      {/* 已保护字体操作工具栏 */}
+      {showProtectedOnly && protectedFonts.size > 0 && (
+        <div
+          className="disabled-toolbar"
+          style={{ top: disabledPopupPos.top, left: disabledPopupPos.left }}
+        >
+          <input
+            className="disabled-toolbar-search"
+            placeholder="搜索..."
+            value={protectedSearchTerm}
+            onChange={e => setProtectedSearchTerm(e.target.value)}
+          />
+          <span className="disabled-toolbar-count">
+            已选 {selectedFonts.size}
+          </span>
+          <button
+            className="action-item btn-radius-left"
+            onClick={() => {
+              const protectedFontsList = fonts.filter(isFontProtected)
+              const filteredPaths = protectedFontsList
+                .filter(font => {
+                  if (!protectedSearchTerm.trim()) return true
+                  const searchLower = protectedSearchTerm.toLowerCase()
+                  return (font.family_zh || font.family).toLowerCase().includes(searchLower)
+                })
+                .map(f => f.path)
+              setSelectedFonts(new Set(filteredPaths))
+            }}
+          >
+            全选
+          </button>
+          <button
+            className="action-item"
+            onClick={() => {
+              const protectedFontsList = fonts.filter(isFontProtected)
+              const filteredPaths = protectedFontsList
+                .filter(font => {
+                  if (!protectedSearchTerm.trim()) return true
+                  const searchLower = protectedSearchTerm.toLowerCase()
+                  return (font.family_zh || font.family).toLowerCase().includes(searchLower)
+                })
+                .map(f => f.path)
+              const newSet = new Set(selectedFonts)
+              filteredPaths.forEach(p => {
+                if (newSet.has(p)) newSet.delete(p)
+              })
+              setSelectedFonts(newSet)
+            }}
+          >
+            反选
+          </button>
+          <button
+            className="action-item"
+            disabled={selectedFonts.size === 0}
+            onClick={() => {
+              // 批量取消保护
+              const newProtected = new Set(protectedFonts)
+              selectedFonts.forEach(path => {
+                const font = fonts.find(f => f.path === path)
+                if (font) {
+                  const familyKey = font.preferred_family || font.family
+                  newProtected.delete(familyKey)
+                }
+              })
+              setProtectedFonts(newProtected)
+              setSelectedFonts(new Set())
+              if (newProtected.size === 0) {
+                setShowProtectedOnly(false)
+              }
+            }}
+          >
+            取消保护
+          </button>
+          <button
+            className="action-item btn-radius-right"
+            onClick={() => setShowProtectedOnly(false)}
           >
             关闭
           </button>
@@ -2638,6 +2807,41 @@ function App() {
               <button className="confirm-btn confirm danger" onClick={executeDeleteFont} disabled={isDisabling} title="确认">
                 <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="2">
                   <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* 保护字体操作警告 */}
+      {showProtectedWarning && protectedDeleteFont && (
+        <div className="import-overlay" onClick={() => setShowProtectedWarning(false)}>
+          <div className="confirm-dialog simple-confirm" onClick={e => e.stopPropagation()}>
+            <div className="confirm-title text-danger">⚠ 无法操作保护字体</div>
+            <div className="confirm-font-name text-danger">"{protectedDeleteFont.family_zh || protectedDeleteFont.family}"</div>
+            <div className="confirm-desc">该字体已被保护，请先取消保护</div>
+            <div className="confirm-buttons">
+              <button className="confirm-btn cancel" onClick={() => setShowProtectedWarning(false)} title="取消">
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"/>
+                  <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+              <button 
+                className="confirm-btn confirm" 
+                onClick={() => {
+                  toggleProtect(protectedDeleteFont.preferred_family || protectedDeleteFont.family, {
+                    preferred_family: protectedDeleteFont.preferred_family,
+                    family: protectedDeleteFont.family
+                  })
+                  setShowProtectedWarning(false)
+                }} 
+                title="取消保护"
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" strokeWidth="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <line x1="4" y1="4" x2="20" y2="20"/>
                 </svg>
               </button>
             </div>
@@ -2861,12 +3065,19 @@ function App() {
         visible={!!contextMenu}
         position={contextMenu ? { x: contextMenu.x, y: contextMenu.y } : { x: 0, y: 0 }}
         font={contextMenu?.font || null}
+        isProtected={contextMenu?.font ? isFontProtected(contextMenu.font) : false}
         onClose={() => setContextMenu(null)}
         onCopyName={(name) => navigator.clipboard.writeText(name)}
         onCopyPath={(path) => navigator.clipboard.writeText(path)}
         onExportFont={(font) => {
           // TODO: 实现导出字体功能
           console.log('导出字体:', font.path)
+        }}
+        onToggleProtect={(font) => {
+          toggleProtect(font.preferred_family || font.family, {
+            preferred_family: font.preferred_family,
+            family: font.family
+          })
         }}
         onShowDetail={(font) => {
           setContextMenu(null)

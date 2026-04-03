@@ -4,8 +4,9 @@
  * 最小模式：上方信息栏（名称+字重左对齐，复制+对比右对齐）+ 下方预览文字
  */
 
-import { useState, useRef, useCallback } from 'react'
-import type { FontInfo, FontGroup } from '../../types/font'
+import { useState, useRef, useCallback, useEffect } from 'react'
+import { convertFileSrc } from '@tauri-apps/api/core'
+import type { FontInfo, FontGroup, PlatformCapabilities } from '../../types/font'
 import { getWeightName, SCRIPT_PRIORITY, SCRIPT_NAMES, getLicenseStatus } from '../../utils/fontUtils'
 
 interface CardDisplayOptions {
@@ -36,6 +37,7 @@ interface FontCardProps {
   displayOptions: CardDisplayOptions
   // 状态
   isFavorite: boolean
+  isProtected: boolean
   inCompare: boolean
   fontTags: string[]
   isSelected: boolean
@@ -60,6 +62,8 @@ interface FontCardProps {
   minMode?: boolean
   // 删除功能
   deleteEnabled?: boolean
+  // 平台能力
+  capabilities?: PlatformCapabilities | null
 }
 
 function FontCard({
@@ -72,6 +76,7 @@ function FontCard({
   fontSize,
   familyMode,
   isFavorite,
+  isProtected,
   inCompare,
   fontTags,
   isSelected,
@@ -92,6 +97,7 @@ function FontCard({
   onSetLicense,
   minMode = false,
   deleteEnabled = false,
+  capabilities = null,
 }: FontCardProps) {
   const variants = (font as FontGroup).variants || [font]
   const currentFont = variants[currentWeightIndex] || variants[0]
@@ -113,6 +119,75 @@ function FontCard({
     }
   }, [])
 
+  // CSS font-family 构建策略：
+  // 1. uniqueFontName（动态 @font-face 加载）
+  // 2. PostScript 名称（浏览器标准匹配，最可靠）
+  // 3. preferred_family（字体内部名称）
+  // 4. family（fontconfig 名称，作为最后 fallback）
+  const rawFontFamily = currentFont.preferred_family || currentFont.family
+  const cssFontFamily = rawFontFamily
+    .replace(/["]/g, '\\"')  // 转义双引号
+    .replace(/[\n\r]/g, '')  // 移除换行符
+  
+  // PostScript 名称是浏览器识别本地字体的标准方式
+  const postscriptName = currentFont.postscript_name?.replace(/["]/g, '\\"').replace(/[\n\r]/g, '') || ''
+  
+  // 动态加载字体：创建唯一的字体名称，避免冲突
+  const pathKey = btoa(encodeURIComponent(currentFont.path)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
+  const uniqueFontName = `typevault-${pathKey}`
+  
+  // 动态创建 @font-face 规则，将本地字体文件注册到浏览器
+  useEffect(() => {
+    if (!currentFont.path) return
+    
+    // 检查是否已加载
+    const styleId = `font-face-${uniqueFontName}`
+    if (document.getElementById(styleId)) return
+    
+    // 使用 convertFileSrc 转换路径为 WebView 可访问的 URL
+    const fontUrl = convertFileSrc(currentFont.path)
+    
+    // 创建 @font-face 规则
+    const style = document.createElement('style')
+    style.id = styleId
+    style.textContent = `
+      @font-face {
+        font-family: '${uniqueFontName}';
+        src: url('${fontUrl}');
+        font-display: swap;
+      }
+    `
+    document.head.appendChild(style)
+  }, [currentFont.path, uniqueFontName])
+  
+  // 调试：打印字体名称信息（用于诊断预览问题）
+  const isDebugFont = rawFontFamily.includes('文鼎') || currentFont.path.includes('文鼎')
+  if (isDebugFont) {
+    console.log('[FontCard Debug] 文鼎字体信息:', {
+      family: currentFont.family,
+      preferred_family: currentFont.preferred_family,
+      family_zh: (currentFont as any).family_zh,
+      rawFontFamily,
+      cssFontFamily,
+      uniqueFontName,
+      path: currentFont.path,
+      // 额外诊断信息
+      hasPreferredFamily: !!currentFont.preferred_family,
+      hasFamily: !!currentFont.family,
+      rawFontFamilyEmpty: !rawFontFamily || rawFontFamily.length === 0
+    })
+    
+    // 检查 @font-face 是否加载成功
+    setTimeout(() => {
+      const styleEl = document.getElementById(`font-face-${uniqueFontName}`)
+      console.log('[FontCard Debug] @font-face 元素:', {
+        id: `font-face-${uniqueFontName}`,
+        exists: !!styleEl,
+        content: styleEl?.textContent?.substring(0, 200)
+      })
+    }, 1000)
+  }
+  
   // 字体名称 ref（用于溢出检测）
   const nameRef = useRef<HTMLSpanElement>(null)
 
@@ -239,9 +314,16 @@ function FontCard({
       )}
       {displayOptions.showDisable && (
         <button
-          className="card-action-simple disable-btn"
-          onClick={(e) => { e.stopPropagation(); onDisable() }}
-          onMouseEnter={(e) => showTooltip(e, '禁用字体')}
+          className={`card-action-simple disable-btn${!capabilities?.can_manage_system_fonts && currentFont.is_system ? ' disabled' : ''}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (!capabilities?.can_manage_system_fonts && currentFont.is_system) {
+              showTooltip(e, '系统字体不能禁用')
+              return
+            }
+            onDisable()
+          }}
+          onMouseEnter={(e) => showTooltip(e, !capabilities?.can_manage_system_fonts && currentFont.is_system ? '系统字体不能禁用' : '禁用字体')}
           onMouseLeave={hideTooltip}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round">
@@ -252,9 +334,16 @@ function FontCard({
       )}
       {displayOptions.showDelete && (
         <button
-          className="card-action-simple delete-btn"
-          onClick={(e) => { e.stopPropagation(); onDelete() }}
-          onMouseEnter={(e) => showTooltip(e, '删除字体')}
+          className={`card-action-simple delete-btn${!capabilities?.can_manage_system_fonts && currentFont.is_system ? ' disabled' : ''}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (!capabilities?.can_manage_system_fonts && currentFont.is_system) {
+              showTooltip(e, '系统字体不能删除')
+              return
+            }
+            onDelete()
+          }}
+          onMouseEnter={(e) => showTooltip(e, !capabilities?.can_manage_system_fonts && currentFont.is_system ? '系统字体不能删除' : '删除字体')}
           onMouseLeave={hideTooltip}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
@@ -272,11 +361,13 @@ function FontCard({
   // 最小模式布局：上方信息栏 + 下方预览文字
   if (minMode) {
     return (
-      <div 
+      <div
         className={`font-card-min${isSelected ? ' selected' : ''}`}
         onContextMenu={onContextMenu}
         onClick={onSelect}
       >
+        {/* 保护角标 - 卡片右上角 */}
+        {isProtected && <span className="protect-corner" title="已保护"></span>}
         {/* 上方信息栏：名称+字重+操作按钮 全部左对齐 */}
         <div className="min-card-header">
           <span
@@ -382,11 +473,13 @@ function FontCard({
           </button>
         </div>
         {/* 下方预览文字 */}
-        <div 
+        <div
           className="min-card-preview"
           style={{
             fontSize: `${fontSize}px`,
-            fontFamily: `"${currentFont.family}"`,
+            fontFamily: postscriptName 
+              ? `'${uniqueFontName}', "${postscriptName}", "${cssFontFamily}"`
+              : `'${uniqueFontName}', "${cssFontFamily}"`,
             fontWeight: currentFont.weight,
             fontStyle: currentFont.is_italic ? 'italic' : 'normal',
           }}
@@ -404,12 +497,16 @@ function FontCard({
       onContextMenu={onContextMenu}
       onClick={onSelect}
     >
+      {/* 保护角标 - 卡片右上角 */}
+      {isProtected && <span className="protect-corner" title="已保护"></span>}
       {/* 左边预览区 */}
-      <div 
+      <div
         className="card-preview-main"
         style={{
           fontSize: `${fontSize}px`,
-          fontFamily: `"${currentFont.family}"`,
+          fontFamily: postscriptName 
+            ? `'${uniqueFontName}', "${postscriptName}", "${cssFontFamily}"`
+            : `'${uniqueFontName}', "${cssFontFamily}"`,
           fontWeight: currentFont.weight,
           fontStyle: currentFont.is_italic ? 'italic' : 'normal',
         }}
