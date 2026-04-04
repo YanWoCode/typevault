@@ -2380,3 +2380,212 @@ deepin 20 用户反馈安装失败，缺少依赖 `libwebkit2gtk-4.1-0`。
 
 **原因分析：** 编译优化更充分，死代码消除移除了约 3,800 个未使用符号，功能无缺失。
 
+---
+
+### 2026-04-03 修改记录（晚上）- Big5 编码修复导致的字体预览问题
+
+#### 问题描述
+
+之前的 Big5 编码修复（针对文鼎細鋼筆行楷）导致所有字体都显示为默认字体样式。
+
+**原因分析：**
+- `try_fix_big5_name` 函数检测 `00 xx 00 yy` 模式
+- 这个模式会匹配所有 UTF-16BE 编码（包括正常的英文字体名称）
+- 例如 "Arial" 的 UTF-16BE 编码是 `00 41 00 72...`，被错误当作 Big5 处理
+- 解码后不是有效中文，但条件检测不够严格，导致返回了错误结果
+
+#### 解决方案
+
+在 `try_fix_big5_name` 函数中增加 Big5 字节范围检测：
+
+```rust
+// 检测字节是否符合 Big5 编码范围
+// Big5 第1字节范围：0x81-0xFE
+let has_big5_bytes = big5_bytes.iter().any(|&b| b >= 0x81);
+if !has_big5_bytes {
+    // 全是 ASCII 字节，这是正常的 UTF-16BE 编码，不是 Big5
+    return None;
+}
+```
+
+**修复逻辑：**
+- ASCII 字符（0x00-0x7F）不是 Big5 编码
+- 只有当提取的字节中包含 Big5 范围（0x81-0xFE）时才尝试 Big5 解码
+- 这样英文字体名称会正常返回 `None`，让 ttf-parser 用 UTF-16BE 正确解码
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/src/commands.rs` | `try_fix_big5_name` 函数增加 Big5 字节范围检测 |
+
+#### 测试结果
+
+✅ Linux 编译通过（19 个警告，无错误）
+✅ 应用启动正常
+
+---
+
+### 2026-04-04 修改记录 - 字体名称解析逻辑优化
+
+#### 问题描述
+
+之前的修复虽然解决了 Big5 误判问题，但 `parse_name_from_record` 函数在某些情况下仍会返回文件名作为备选，这导致 `preferred_family` 变成文件名，CSS `font-family` 无法匹配到正确的字体。
+
+**原因分析：**
+- 当 `encoding_id == 4`（Big5 编码声明）且 Big5 修复失败时，代码返回文件名
+- 当 ttf-parser 无法解码时，代码也返回文件名
+- 文件名不能用于 CSS `font-family`，导致字体预览失败
+
+#### 解决方案
+
+修改 `parse_name_from_record` 函数，移除文件名作为备选的逻辑：
+
+**修改前：**
+```rust
+// 如果 Big5 修复失败，使用文件名作为备选
+if !file_stem.is_empty() {
+    return Some(file_stem.to_string());
+}
+```
+
+**修改后：**
+```rust
+// Big5 修复失败时返回 None，让其他名称记录有机会被处理
+// 不再使用文件名，因为文件名不能用于 CSS font-family
+return None;
+```
+
+**核心原则：**
+- `preferred_family` 用于 CSS `font-family`，必须是有效的字体名称
+- 如果无法解析到正确的名称，返回 `None` 让其他名称记录有机会被处理
+- 文件名不是有效的 CSS 字体名称，不能作为备选
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/src/commands.rs` | `parse_name_from_record` 移除文件名备选逻辑 |
+
+#### 测试结果
+
+✅ Linux 编译通过（19 个警告，无错误）
+✅ Big5 修复测试通过
+✅ 应用启动正常
+
+---
+
+### 2026-04-04 修改记录 - Asset Protocol 配置修复
+
+#### 问题描述
+
+字体预览样式不对，全部使用的是默认字体样式，而不是对应字体的样式。
+
+**错误日志：**
+```
+[tauri::protocol::asset][ERROR] asset protocol not configured to allow the path: /home/buyike/.local/share/fonts/阿里妈妈刀隶体.ttf
+```
+
+#### 原因分析
+
+Tauri 2.x 的 `assetProtocol.scope` 使用 Rust globset 库实现 glob 模式匹配。
+
+**关键问题：Linux 下 glob 模式 `**` 默认不匹配以 `.` 开头的隐藏目录**（如 `.local`、`.cache`）。
+
+字体路径 `/home/buyike/.local/share/fonts/` 包含隐藏目录 `.local`，即使配置 `"**"` 也无法匹配。
+
+#### 解决方案
+
+在 `tauri.conf.json` 中显式添加隐藏目录路径：
+
+```json
+"assetProtocol": {
+  "enable": true,
+  "scope": [
+    "**/*",
+    "$HOME/**/*",
+    "$HOME/.local/share/**/*",
+    "$HOME/.local/share/fonts/**/*",
+    "$HOME/.fonts/**/*",
+    "/usr/**/*",
+    "/usr/share/fonts/**/*",
+    "/home/**/*",
+    "**/.local/share/**/*",
+    "**/.fonts/**/*"
+  ]
+}
+```
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/tauri.conf.json` | assetProtocol.scope 添加隐藏目录路径 |
+
+#### 测试结果
+
+✅ 应用启动正常，无 asset protocol 错误
+✅ 字体预览正确显示对应字体样式
+
+#### 技术要点
+
+**Linux glob 匹配规则：**
+- `**/*` = 递归匹配所有文件（不包括隐藏目录）
+- 隐藏目录（以 `.` 开头）需要显式配置
+- 推荐使用 `$HOME` 变量代替硬编码路径
+
+**参考文档：** https://juejin.cn/post/7621805099108122664
+
+---
+
+### 2026-04-04 修改记录 - 用户字体预览修复
+
+#### 问题描述
+
+用户反馈安装的字体预览全部显示为默认字体样式，而非对应字体的实际样式。
+
+#### 排查过程
+
+1. 最初怀疑是 Big5 编码修复导致的问题
+2. 恢复代码后发现问题依然存在
+3. 检查终端日志发现 asset protocol 错误
+
+#### 根本原因
+
+v0.9.0 发布时 `tauri.conf.json` 的 `assetProtocol.scope` 配置不完整：
+
+```json
+// 原配置
+"scope": ["$HOME/**", "$RESOURCE/**", "/usr/**", "/home/**"]
+```
+
+**WebKitGTK 的 glob 模式 `**` 默认不匹配隐藏目录**（以 `.` 开头的目录如 `.local`、`.fonts`）。
+
+用户字体路径 `/home/buyike/.local/share/fonts/` 包含隐藏目录 `.local`，无法被匹配。
+
+#### 解决方案
+
+显式添加隐藏目录路径：
+
+```json
+"scope": [
+  "**/*",
+  "$HOME/**/*",
+  "$HOME/.local/share/**/*",
+  "$HOME/.fonts/**/*",
+  "/usr/**/*",
+  "/home/**/*"
+]
+```
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src-tauri/tauri.conf.json` | assetProtocol.scope 添加隐藏目录 |
+| `src/components/FontCard/FontCard.tsx` | 删除文鼎字体调试代码 |
+
+#### 提交记录
+
+- `69e9393` - fix: 修复用户字体预览不显示问题
+
