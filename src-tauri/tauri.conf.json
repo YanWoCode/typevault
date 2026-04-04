@@ -31,7 +31,18 @@
       "csp": "default-src 'self'; img-src 'self' data: blob: asset: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data: asset:; connect-src 'self'",
       "assetProtocol": {
         "enable": true,
-        "scope": ["$HOME/**", "$RESOURCE/**", "/usr/**", "/home/**"]
+        "scope": [
+          "**/*",
+          "$HOME/**/*",
+          "$HOME/.local/share/**/*",
+          "$HOME/.local/share/fonts/**/*",
+          "$HOME/.fonts/**/*",
+          "/usr/**/*",
+          "/usr/share/fonts/**/*",
+          "/home/**/*",
+          "**/.local/share/**/*",
+          "**/.fonts/**/*"
+        ]
       }
     }
   },

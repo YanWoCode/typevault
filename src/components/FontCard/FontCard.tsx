@@ -160,34 +160,6 @@ function FontCard({
     document.head.appendChild(style)
   }, [currentFont.path, uniqueFontName])
   
-  // 调试：打印字体名称信息（用于诊断预览问题）
-  const isDebugFont = rawFontFamily.includes('文鼎') || currentFont.path.includes('文鼎')
-  if (isDebugFont) {
-    console.log('[FontCard Debug] 文鼎字体信息:', {
-      family: currentFont.family,
-      preferred_family: currentFont.preferred_family,
-      family_zh: (currentFont as any).family_zh,
-      rawFontFamily,
-      cssFontFamily,
-      uniqueFontName,
-      path: currentFont.path,
-      // 额外诊断信息
-      hasPreferredFamily: !!currentFont.preferred_family,
-      hasFamily: !!currentFont.family,
-      rawFontFamilyEmpty: !rawFontFamily || rawFontFamily.length === 0
-    })
-    
-    // 检查 @font-face 是否加载成功
-    setTimeout(() => {
-      const styleEl = document.getElementById(`font-face-${uniqueFontName}`)
-      console.log('[FontCard Debug] @font-face 元素:', {
-        id: `font-face-${uniqueFontName}`,
-        exists: !!styleEl,
-        content: styleEl?.textContent?.substring(0, 200)
-      })
-    }, 1000)
-  }
-  
   // 字体名称 ref（用于溢出检测）
   const nameRef = useRef<HTMLSpanElement>(null)
 
