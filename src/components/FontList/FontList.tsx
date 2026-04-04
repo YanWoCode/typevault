@@ -3,7 +3,6 @@
  */
 
 import { useCallback, useMemo, useEffect, useRef, useState } from 'react'
-import { convertFileSrc } from '@tauri-apps/api/core'
 import FontCard from '../FontCard/FontCard'
 import type { FontInfo, FontGroup, PlatformCapabilities } from '../../types/font'
 import type { CompareFont } from '../../hooks/useCompare'
@@ -474,41 +473,12 @@ function FontList({
             : fontGroup.path
           const currentFont = variants[0]
           const displayName = currentFont.family_zh || currentFont.family
-          // CSS font-family 优先使用 preferred_family（字体真实名称），并进行 CSS 转义
+          // 直接使用 fontFamily（字体已安装在系统中）
           const cssFontFamily = (currentFont.preferred_family || currentFont.family)
-            .replace(/["]/g, '\\"')  // 转义双引号
-            .replace(/[\n\r]/g, '')  // 移除换行符
+            .replace(/["]/g, '\\"')
+            .replace(/[\n\r]/g, '')
           
-          // PostScript 名称是浏览器识别本地字体的标准方式
-          const postscriptName = currentFont.postscript_name?.replace(/["]/g, '\\"').replace(/[\n\r]/g, '') || ''
-          
-          // 动态加载字体：创建唯一的字体名称
-          const uniqueFontName = `typevault-${btoa(currentFont.path).replace(/=/g, '')}`
-          
-          // CSS font-family fallback 链
-          const fontFamilyStyle = postscriptName 
-            ? `'${uniqueFontName}', "${postscriptName}", "${cssFontFamily}"`
-            : `'${uniqueFontName}', "${cssFontFamily}"`
-          
-          // 创建 @font-face 规则（仅一次）
-          useEffect(() => {
-            if (!currentFont.path) return
-            const styleId = `font-face-${uniqueFontName}`
-            if (document.getElementById(styleId)) return
-            
-            const fontUrl = convertFileSrc(currentFont.path)
-            
-            const style = document.createElement('style')
-            style.id = styleId
-            style.textContent = `
-              @font-face {
-                font-family: '${uniqueFontName}';
-                src: url('${fontUrl}');
-                font-display: swap;
-              }
-            `
-            document.head.appendChild(style)
-          }, [currentFont.path, uniqueFontName])
+          const fontFamilyStyle = cssFontFamily
           
           const weightBaseName = getWeightName(currentFont.weight)
           // 斜体显示：字重后标注"斜体"

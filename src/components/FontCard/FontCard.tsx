@@ -4,8 +4,7 @@
  * 最小模式：上方信息栏（名称+字重左对齐，复制+对比右对齐）+ 下方预览文字
  */
 
-import { useState, useRef, useCallback, useEffect } from 'react'
-import { convertFileSrc } from '@tauri-apps/api/core'
+import { useState, useRef, useCallback } from 'react'
 import type { FontInfo, FontGroup, PlatformCapabilities } from '../../types/font'
 import { getWeightName, SCRIPT_PRIORITY, SCRIPT_NAMES, getLicenseStatus } from '../../utils/fontUtils'
 
@@ -129,36 +128,8 @@ function FontCard({
     .replace(/["]/g, '\\"')  // 转义双引号
     .replace(/[\n\r]/g, '')  // 移除换行符
   
-  // PostScript 名称是浏览器识别本地字体的标准方式
-  const postscriptName = currentFont.postscript_name?.replace(/["]/g, '\\"').replace(/[\n\r]/g, '') || ''
-  
-  // 动态加载字体：创建唯一的字体名称，避免冲突
-  const pathKey = btoa(encodeURIComponent(currentFont.path)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
-  const uniqueFontName = `typevault-${pathKey}`
-  
-  // 动态创建 @font-face 规则，将本地字体文件注册到浏览器
-  useEffect(() => {
-    if (!currentFont.path) return
-    
-    // 检查是否已加载
-    const styleId = `font-face-${uniqueFontName}`
-    if (document.getElementById(styleId)) return
-    
-    // 使用 convertFileSrc 转换路径为 WebView 可访问的 URL
-    const fontUrl = convertFileSrc(currentFont.path)
-    
-    // 创建 @font-face 规则
-    const style = document.createElement('style')
-    style.id = styleId
-    style.textContent = `
-      @font-face {
-        font-family: '${uniqueFontName}';
-        src: url('${fontUrl}');
-        font-display: swap;
-      }
-    `
-    document.head.appendChild(style)
-  }, [currentFont.path, uniqueFontName])
+  // 直接使用 fontFamily 属性（字体已安装在系统中）
+  // 优先使用 preferred_family（字体内部真实名称）
   
   // 字体名称 ref（用于溢出检测）
   const nameRef = useRef<HTMLSpanElement>(null)
@@ -449,9 +420,7 @@ function FontCard({
           className="min-card-preview"
           style={{
             fontSize: `${fontSize}px`,
-            fontFamily: postscriptName 
-              ? `'${uniqueFontName}', "${postscriptName}", "${cssFontFamily}"`
-              : `'${uniqueFontName}', "${cssFontFamily}"`,
+            fontFamily: cssFontFamily,
             fontWeight: currentFont.weight,
             fontStyle: currentFont.is_italic ? 'italic' : 'normal',
           }}
@@ -476,9 +445,7 @@ function FontCard({
         className="card-preview-main"
         style={{
           fontSize: `${fontSize}px`,
-          fontFamily: postscriptName 
-            ? `'${uniqueFontName}', "${postscriptName}", "${cssFontFamily}"`
-            : `'${uniqueFontName}', "${cssFontFamily}"`,
+          fontFamily: cssFontFamily,
           fontWeight: currentFont.weight,
           fontStyle: currentFont.is_italic ? 'italic' : 'normal',
         }}

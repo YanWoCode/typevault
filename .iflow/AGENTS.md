@@ -2589,3 +2589,46 @@ v0.9.0 发布时 `tauri.conf.json` 的 `assetProtocol.scope` 配置不完整：
 
 - `69e9393` - fix: 修复用户字体预览不显示问题
 
+---
+
+### 2026-04-04 修改记录 - 打包后字体预览问题修复
+
+#### 问题描述
+
+打包后字体预览显示默认字体，而非实际字体样式。字体详情正常，但主窗口预览异常。
+
+#### 问题分析
+
+1. 字体详情：直接使用 `fontFamily` 属性指定字体名称
+2. 主窗口预览：使用 `@font-face` + `convertFileSrc` 加载字体文件
+
+打包后发现 `convertFileSrc` 在打包后的 Tauri 应用中可能不工作（函数被 tree-shaking 移除或运行时问题）。
+
+#### 解决方案
+
+将主窗口预览改为直接使用 `fontFamily` 属性（与字体详情一致），移除 `@font-face` + `convertFileSrc` 加载方案：
+
+1. `FontCard.tsx` - 移除 `@font-face` 加载代码，改为直接使用 `cssFontFamily`
+2. `FontList.tsx` - 同样移除 `@font-face` 加载代码
+3. 移除未使用的 `convertFileSrc` 导入
+
+#### 修改文件
+
+| 文件 | 变更 |
+|------|------|
+| `src/components/FontCard/FontCard.tsx` | 移除 @font-face，改为直接 fontFamily |
+| `src/components/FontList/FontList.tsx` | 移除 @font-face，改为直接 fontFamily |
+
+#### 打包结果
+
+| 包名 | 大小 |
+|------|------|
+| `typevault-buyike_0.9.0_amd64.deb` | 6.5MB |
+| `com.buyike.typevault_0.9.0_amd64.deb` | 4.8MB |
+
+#### 技术说明
+
+- 原理：字体已安装在系统中，浏览器可直接通过字体名称使用
+- 优点：更简单可靠，避免 convertFileSrc 打包问题
+- 备注：与 0.7/0.8 方案不同（0.7/0.8 也用 @font-face + convertFileSrc，但之前未测试过用户字体）
+

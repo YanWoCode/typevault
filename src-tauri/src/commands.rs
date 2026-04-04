@@ -897,9 +897,11 @@ fn is_garbled_text(s: &str) -> bool {
 /// 优先级：
 /// 1. 尝试 Big5 编码修复（针对台湾字体）
 /// 2. 使用 ttf-parser 默认解码
-/// 3. 检测乱码，使用文件名作为备选
-/// 4. 如果 ttf-parser 无法解码（如 Big5 编码），尝试 Big5 修复和文件名备选
-fn parse_name_from_record(name: &ttf_parser::name::Name, file_stem: &str) -> Option<String> {
+/// 3. 检测乱码，尝试 Big5 修复
+/// 4. 如果 ttf-parser 无法解码（如 Big5 编码），尝试 Big5 修复
+/// 
+/// 注意：不再使用文件名作为备选，因为文件名不能用于 CSS font-family
+fn parse_name_from_record(name: &ttf_parser::name::Name, _file_stem: &str) -> Option<String> {
     // 检查是否是 Windows + Big5 编码（platform=Windows, encoding=4）
     // ttf-parser 不支持 Big5 编码，to_string() 会返回 None
     // 需要手动解析
@@ -909,11 +911,8 @@ fn parse_name_from_record(name: &ttf_parser::name::Name, file_stem: &str) -> Opt
             return Some(fixed);
         }
         
-        // 如果 Big5 修复失败，使用文件名作为备选
-        if !file_stem.is_empty() {
-            return Some(file_stem.to_string());
-        }
-        
+        // Big5 修复失败时返回 None，让其他名称记录有机会被处理
+        // 不再使用文件名作为备选
         return None;
     }
     
@@ -926,25 +925,17 @@ fn parse_name_from_record(name: &ttf_parser::name::Name, file_stem: &str) -> Opt
                 if let Some(fixed) = try_fix_big5_name(name.name) {
                     return Some(fixed);
                 }
-                
-                // 使用文件名作为备选
-                if !file_stem.is_empty() {
-                    return Some(file_stem.to_string());
-                }
+                // 乱码且无法修复，返回 None 让其他记录处理
+                return None;
             }
             Some(decoded)
         }
         None => {
-            // ttf-parser 无法解码，尝试 Big5 修复和文件名备选
+            // ttf-parser 无法解码，尝试 Big5 修复
             if let Some(fixed) = try_fix_big5_name(name.name) {
                 return Some(fixed);
             }
-            
-            // 使用文件名作为备选
-            if !file_stem.is_empty() {
-                return Some(file_stem.to_string());
-            }
-            
+            // 无法解码，返回 None
             None
         }
     }

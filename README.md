@@ -1,6 +1,7 @@
 # TypeVault 字匣
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![Version](https://img.shields.io/badge/version-0.9.0-blue.svg)](https://gitee.com/buyike/typevault)
 
 > TypeVault 字匣是一款专注本地字体管理的免费开源软件。具有智能管理、应用适配、纯净安全等特点。
 
