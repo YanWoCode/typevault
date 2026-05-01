@@ -108,3 +108,6 @@ TypeVault 是一款本地字体管理软件。不收集、不上传任何字体�
 ## 致谢
 
 感谢以下用户的建议与反馈：GXDEr、aofjbr、庸俗的浪漫着、mozixun、deepin-superuser、chmod700、lon、晚秋、JesseyLawson
+
+## 推荐
+最后，向大家推荐一个了解免费好用资源的宝藏网站， **那些免费的砖官网** https://www.thosefree.com
