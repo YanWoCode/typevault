@@ -230,7 +230,7 @@ fn extract_font_info(
     #[cfg(target_os = "linux")]
     let is_system = path.starts_with("/usr/share/fonts") || path.starts_with("/usr/local/share/fonts");
     
-    let (category, core_type) = crate::font::get_font_category_with_type(&family, &path_str, format, is_system);
+    let (category, core_type) = crate::font::get_font_category_with_type(&family, &path_str, format);
 
     Some(FontData {
         path: path.to_path_buf(),

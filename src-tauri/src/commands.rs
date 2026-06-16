@@ -19,6 +19,7 @@ fn is_system_font(path: &std::path::Path) -> bool {
 
 /// 使用 fontconfig Rust 库获取字体语言列表
 /// 直接调用 fontconfig API，比命令行更高效
+#[cfg(target_os = "linux")]
 fn get_font_langs_from_fc(pattern: &fontconfig::Pattern) -> Vec<String> {
     let mut langs = Vec::new();
     
@@ -376,6 +377,7 @@ fn get_primary_script(scripts: &[String]) -> String {
 
 /// 扫描系统字体（使用 fontconfig 作为主数据源）
 /// 确保与 fc-list 命令的结果一致
+#[cfg(target_os = "linux")]
 pub fn scan_fonts_impl() -> ScanResult {
     let start = Instant::now();
     let mut errors = Vec::new();
@@ -692,6 +694,8 @@ pub fn scan_fonts() -> ScanResult {
     
     #[cfg(target_os = "windows")]
     {
+        use crate::platform::FontPlatform;
+
         crate::platform::get_platform()
             .scan_fonts()
             .unwrap_or_else(|e| {

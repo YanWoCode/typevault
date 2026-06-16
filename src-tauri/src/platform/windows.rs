@@ -392,6 +392,7 @@ impl FontPlatform for WindowsFontPlatform {
             .map(|e| DisabledFontInfo {
                 path: e.original_path.clone(),
                 family: e.family.clone(),
+                family_zh: None,
                 style: String::new(),
                 is_system: e.is_system,
             })
