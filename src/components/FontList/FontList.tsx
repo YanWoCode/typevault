@@ -7,6 +7,7 @@ import FontCard from '../FontCard/FontCard'
 import type { FontInfo, FontGroup, PlatformCapabilities } from '../../types/font'
 import type { CompareFont } from '../../hooks/useCompare'
 import { getWeightName, SCRIPT_PRIORITY, SCRIPT_NAMES, getLicenseStatus, formatFileSize } from '../../utils/fontUtils'
+import { copyText } from '../../utils/clipboard'
 
 type ListSortBy = 'name' | 'weight' | 'license' | 'script' | 'size' | 'source' | 'version' | 'format' | 'path'
 
@@ -162,10 +163,13 @@ function FontList({
 
     // 计算卡片宽度
     const calculateCardWidth = () => {
-      // 预览文字所需宽度
-      const textWidth = measureTextWidth(previewText, fontSize)
+      // 多行预览按最长一行估算，避免整段文案把列表横向撑宽
+      const textWidth = Math.max(
+        ...previewText.split(/\r?\n/).map(line => measureTextWidth(line, fontSize)),
+        0
+      )
       // 最小卡片宽度 = 预览文字 + padding(24px) + 信息区(200px)
-      const minCardWidth = textWidth + 24 + 200
+      const minCardWidth = Math.min(textWidth + 24 + 200, 760)
 
       // 使用 gridRef 获取可用宽度
       const availableWidth = gridRef.current?.clientWidth ?? window.innerWidth - 150
@@ -208,6 +212,19 @@ function FontList({
     const currentFont = variants[0]
     return compareFonts.some(f => f.path === currentFont.path)
   }, [compareFonts])
+
+  const getCopyFontName = useCallback((font: FontInfo): string => {
+    return font.preferred_family || font.family || font.postscript_name || font.file_name || font.path
+  }, [])
+
+  const copyFontName = useCallback(async (e: React.MouseEvent, font: FontInfo) => {
+    try {
+      await copyText(getCopyFontName(font))
+      showTooltip(e, '已复制')
+    } catch {
+      showTooltip(e, '复制失败')
+    }
+  }, [getCopyFontName, showTooltip])
 
   // 列表视图排序
   const sortedListFonts = useMemo(() => {
@@ -517,6 +534,10 @@ function FontList({
               key={familyKey}
               className={`font-list-row${selectedCard === familyKey ? ' selected' : ''}`}
               onContextMenu={(e) => onContextMenu(e, currentFont, familyKey)}
+              onClick={(e) => {
+                onSelectCard(familyKey)
+                copyFontName(e, currentFont)
+              }}
             >
               {isProtectedCheck && <span className="protect-corner" title="已保护"></span>}
               <div
@@ -572,10 +593,13 @@ function FontList({
               <div className="list-actions">
                 <button 
                   className={`list-action-btn${isFavoriteCheck ? ' active' : ''}`}
-                  onClick={() => onToggleFavorite(familyKey, {
-                    preferred_family: (fontGroup as FontGroup).preferred_family ?? undefined,
-                    family: fontGroup.family
-                  })}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onToggleFavorite(familyKey, {
+                      preferred_family: (fontGroup as FontGroup).preferred_family ?? undefined,
+                      family: fontGroup.family
+                    })
+                  }}
                   onMouseEnter={(e) => showTooltip(e, isFavoriteCheck ? '取消收藏' : '收藏')}
                   onMouseLeave={hideTooltip}
                 >
@@ -585,7 +609,8 @@ function FontList({
                 </button>
                 <button 
                   className={`list-action-btn${(fontTags[currentFont.path]?.length || 0) > 0 ? ' active' : ''}`}
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation()
                     const currentTags = fontTags[currentFont.path] || []
                     if (currentTags.length > 0) {
                       onRemoveTag(currentFont.path, currentTags[0])
@@ -606,7 +631,10 @@ function FontList({
                 </button>
                 <button 
                   className={`list-action-btn${isInCompare(fontGroup) ? ' active' : ''}`}
-                  onClick={() => onToggleCompare(fontGroup)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onToggleCompare(fontGroup)
+                  }}
                   onMouseEnter={(e) => showTooltip(e, isInCompare(fontGroup) ? '移出对比' : '加入对比')}
                   onMouseLeave={hideTooltip}
                 >

@@ -4,7 +4,6 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
 import { open } from '@tauri-apps/plugin-dialog'
 import { invoke } from '@tauri-apps/api/core'
 import logoIcon from './icons/logo.svg'
@@ -29,6 +28,8 @@ import { useWebKitDragFix } from './hooks/useWebKitDragFix'
 import { useTheme, useClickOutside, useLicenseSettings } from './hooks'
 import { useCompare } from './hooks/useCompare'
 import { showHelpWindow, showAboutWindow, showStatsWindow, showSettingsWindow, showCompareWindow, showFontDetailWindow, sendPopupData, listenToMain } from './utils/popup'
+import { getCurrentWindowSafe, setCurrentWindowSize } from './utils/tauriWindow'
+import { copyText } from './utils/clipboard'
 
 // 导入重构后的组件
 import TopBar from './components/TopBar/TopBar'
@@ -36,7 +37,7 @@ import PreviewSizeControl from './components/common/PreviewSizeControl'
 import FilterBar from './components/FilterBar/FilterBar'
 import FontList from './components/FontList/FontList'
 
-const appWindow = getCurrentWindow()
+const appWindow = getCurrentWindowSafe()
 
 // 窗口尺寸常量
 const WINDOW_SIZES = {
@@ -129,7 +130,7 @@ function App() {
     showLicense: true,
     showScript: false,
     showSource: false,
-    showCopy: true,
+    showCopy: false,
     showFavorite: true,
     showCompare: true,
     showTag: true,
@@ -159,8 +160,9 @@ function App() {
   })
   
   // 主窗口预览设置（卡片区域）- 必须在 useEffect 之前定义
+  const defaultPreviewText = 'HOT SALE 50% OFF\nNEW ARRIVAL | FREE SHIPPING\nJUALAN HEBAT\nHarga Istimewa | Penghantaran Percuma\nAa Bb Cc 1234567890'
   const [previewText, setPreviewText] = useState(() => {
-    return localStorage.getItem('typevault_previewText') || '字匣 TypeVault'
+    return localStorage.getItem('typevault_previewText') || defaultPreviewText
   })
   const [fontSize, setFontSize] = useState(() => {
     const saved = localStorage.getItem('typevault_fontSize')
@@ -169,7 +171,7 @@ function App() {
   
   // 对比面板预览设置（独立状态）
   const [comparePreviewText, setComparePreviewText] = useState(() => {
-    return localStorage.getItem('typevault_comparePreviewText') || '字匣 TypeVault'
+    return localStorage.getItem('typevault_comparePreviewText') || defaultPreviewText
   })
   const [compareFontSize, setCompareFontSize] = useState(() => {
     const saved = localStorage.getItem('typevault_compareFontSize')
@@ -978,10 +980,19 @@ function App() {
   }
   
   // Tooltip 状态
-  const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number } | null>(null)
+  const [tooltip, setTooltip] = useState<{ text: string; x: number; y: number; placement?: 'anchor' | 'top-center'; id?: number } | null>(null)
+  const tooltipToastIdRef = useRef(0)
+  const tooltipToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  type TooltipAnchorRect = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom' | 'width' | 'height'>
+
+  useEffect(() => {
+    return () => {
+      if (tooltipToastTimerRef.current) clearTimeout(tooltipToastTimerRef.current)
+    }
+  }, [])
   
   // 智能计算tooltip位置（优先上方，水平居中）
-  const calculateTooltipPos = (elementRect: DOMRect, text: string) => {
+  const calculateTooltipPos = (elementRect: TooltipAnchorRect, text: string) => {
     const tooltipWidth = Math.min(text.length * 12 + 24, 400)  // 预估tooltip宽度，最大400
     const tooltipHeight = 28  // tooltip实际高度（padding 16px + font 12px）
     const gap = 8  // 与元素的间距
@@ -1008,19 +1019,46 @@ function App() {
   }
   
   const handleMouseLeave = () => {
-    setTooltip(null)
+    setTooltip(prev => prev?.placement === 'top-center' ? prev : null)
+  }
+
+  const getTooltipAnchorRect = (e: React.MouseEvent): TooltipAnchorRect => {
+    const target = e.currentTarget || e.target
+    if (target instanceof Element) {
+      return target.getBoundingClientRect()
+    }
+
+    return {
+      left: e.clientX,
+      right: e.clientX,
+      top: e.clientY,
+      bottom: e.clientY,
+      width: 0,
+      height: 0,
+    }
   }
   
   // 统一 tooltip 显示函数
   const showTooltip = (e: React.MouseEvent, text: string) => {
-    const rect = e.currentTarget.getBoundingClientRect()
+    if (text === '已复制' || text === '复制失败') {
+      if (tooltipToastTimerRef.current) clearTimeout(tooltipToastTimerRef.current)
+      const id = tooltipToastIdRef.current + 1
+      tooltipToastIdRef.current = id
+      setTooltip({ text, x: 0, y: 0, placement: 'top-center', id })
+      tooltipToastTimerRef.current = setTimeout(() => {
+        setTooltip(prev => prev?.id === id ? null : prev)
+      }, 1000)
+      return
+    }
+
+    const rect = getTooltipAnchorRect(e)
     const pos = calculateTooltipPos(rect, text)
-    setTooltip({ text, x: pos.x, y: pos.y })
+    setTooltip({ text, x: pos.x, y: pos.y, placement: 'anchor' })
   }
   
   // 标签 tooltip 显示函数
   const showTagTooltip = (e: React.MouseEvent, tags: string) => {
-    const rect = e.currentTarget.getBoundingClientRect()
+    const rect = getTooltipAnchorRect(e)
     const pos = calculateTooltipPos(rect, tags)
     setTooltip({ text: tags, x: pos.x, y: pos.y })
   }
@@ -2715,8 +2753,9 @@ function App() {
       {/* 全局 Tooltip */}
       {tooltip && (
         <div 
-          className="global-tooltip" 
-          style={{ left: tooltip.x, top: tooltip.y }}
+          key={tooltip.id ?? `${tooltip.text}-${tooltip.x}-${tooltip.y}`}
+          className={`global-tooltip${tooltip.placement === 'top-center' ? ' top-center' : ''}`}
+          style={tooltip.placement === 'top-center' ? undefined : { left: tooltip.x, top: tooltip.y }}
         >
           {tooltip.text}
         </div>
@@ -3067,8 +3106,8 @@ function App() {
         font={contextMenu?.font || null}
         isProtected={contextMenu?.font ? isFontProtected(contextMenu.font) : false}
         onClose={() => setContextMenu(null)}
-        onCopyName={(name) => navigator.clipboard.writeText(name)}
-        onCopyPath={(path) => navigator.clipboard.writeText(path)}
+        onCopyName={copyText}
+        onCopyPath={copyText}
         onExportFont={(font) => {
           // TODO: 实现导出字体功能
           console.log('导出字体:', font.path)
@@ -3087,11 +3126,11 @@ function App() {
           })
         }}
         onResetWindow={async () => {
-          await appWindow.setSize(new LogicalSize(WINDOW_SIZES.normal.width, WINDOW_SIZES.normal.height))
+          await setCurrentWindowSize(WINDOW_SIZES.normal.width, WINDOW_SIZES.normal.height)
           setFontSize(48)
         }}
         onEnterMinMode={async () => {
-          await appWindow.setSize(new LogicalSize(WINDOW_SIZES.min.width, WINDOW_SIZES.min.height))
+          await setCurrentWindowSize(WINDOW_SIZES.min.width, WINDOW_SIZES.min.height)
           setFontSize(24)
         }}
       />

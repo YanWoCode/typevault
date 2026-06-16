@@ -49,6 +49,11 @@ declare global {
       transformCallback: (callback: () => void, once?: boolean) => string
       unregisterCallback: (id: string) => void
       convertFileSrc: (path: string) => string
+      metadata?: {
+        currentWindow?: {
+          label?: string
+        }
+      }
     }
   }
 }
@@ -71,6 +76,11 @@ if (import.meta.env.DEV && !window.__TAURI_INTERNALS__) {
   const disabledFonts = new Set<string>();
   
   window.__TAURI_INTERNALS__ = {
+    metadata: {
+      currentWindow: {
+        label: isPopupMode() ? 'popup-dev' : 'main'
+      }
+    },
     invoke: async (cmd: string, args?: Record<string, unknown>) => {
       console.log(`[Mock Tauri] invoke: ${cmd}`, args);
       

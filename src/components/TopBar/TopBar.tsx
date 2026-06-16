@@ -4,11 +4,11 @@
  * 最小模式：[栏目图标...] [置顶][关闭] | [搜索] [字族]
  */
 
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import { PinIcon, MinimizeIcon, MaximizeIcon, CloseIcon, SearchIcon, CloseIcon as CloseIconX } from '../ui/Icons'
 import PreviewSizeControl from '../common/PreviewSizeControl'
+import { getCurrentWindowSafe } from '../../utils/tauriWindow'
 
-const appWindow = getCurrentWindow()
+const appWindow = getCurrentWindowSafe()
 
 // 栏目图标组件
 const NavIcon = ({ name }: { name: string }) => {

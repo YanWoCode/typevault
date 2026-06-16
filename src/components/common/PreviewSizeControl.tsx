@@ -62,11 +62,12 @@ function PreviewSizeControl({
   return (
     <div className="toolbar-preview-group">
       <div className="toolbar-preview-input-wrapper">
-        <input 
+        <textarea
           className="toolbar-preview-input"
           placeholder="预览文字"
           value={previewText}
           onChange={e => onPreviewChange(e.currentTarget.value)}
+          rows={2}
         />
       </div>
       {showDivider && <div className="toolbar-divider"></div>}

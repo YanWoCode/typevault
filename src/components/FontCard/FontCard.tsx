@@ -7,6 +7,7 @@
 import { useState, useRef, useCallback } from 'react'
 import type { FontInfo, FontGroup, PlatformCapabilities } from '../../types/font'
 import { getWeightName, SCRIPT_PRIORITY, SCRIPT_NAMES, getLicenseStatus } from '../../utils/fontUtils'
+import { copyText } from '../../utils/clipboard'
 
 interface CardDisplayOptions {
   showName: boolean
@@ -127,6 +128,7 @@ function FontCard({
   const cssFontFamily = rawFontFamily
     .replace(/["]/g, '\\"')  // 转义双引号
     .replace(/[\n\r]/g, '')  // 移除换行符
+  const copyName = currentFont.preferred_family || currentFont.family || currentFont.postscript_name || currentFont.file_name || currentFont.path
   
   // 直接使用 fontFamily 属性（字体已安装在系统中）
   // 优先使用 preferred_family（字体内部真实名称）
@@ -172,11 +174,10 @@ function FontCard({
     if (target) target.blur()
   }
 
-  // 复制字体名称
-  const handleCopy = async (e: React.MouseEvent) => {
-    e.stopPropagation()
+  const handleCardClick = async (e: React.MouseEvent) => {
+    onSelect?.()
     try {
-      await navigator.clipboard.writeText(currentFont.family)
+      await copyText(copyName)
       showTooltip(e, '已复制')
     } catch {
       showTooltip(e, '复制失败')
@@ -186,19 +187,6 @@ function FontCard({
   // 渲染操作按钮组
   const renderActions = () => (
     <div className="card-actions-simple">
-      {displayOptions.showCopy && (
-        <button
-          className="card-action-simple copy-btn"
-          onClick={handleCopy}
-          onMouseEnter={(e) => showTooltip(e, '复制名称')}
-          onMouseLeave={hideTooltip}
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="2" y="4" width="8" height="8" rx="1"/>
-            <path d="M4 4V2.5a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H10"/>
-          </svg>
-        </button>
-      )}
       {displayOptions.showFavorite && (
         <button
           className={`card-action-simple favorite-btn${isFavorite ? ' active' : ''}`}
@@ -307,7 +295,7 @@ function FontCard({
       <div
         className={`font-card-min${isSelected ? ' selected' : ''}`}
         onContextMenu={onContextMenu}
-        onClick={onSelect}
+        onClick={handleCardClick}
       >
         {/* 保护角标 - 卡片右上角 */}
         {isProtected && <span className="protect-corner" title="已保护"></span>}
@@ -329,6 +317,9 @@ function FontCard({
             ref={weightTriggerRef}
             className={`card-tag weight-trigger${familyMode && weightCount > 1 ? ' clickable' : ''}`}
             tabIndex={familyMode && weightCount > 1 ? 0 : undefined}
+            onClick={(e) => {
+              if (familyMode && weightCount > 1) e.stopPropagation()
+            }}
             onFocus={checkDropDirection}
           >
             {weightName}
@@ -384,17 +375,6 @@ function FontCard({
             </div>
           </span>
           <button
-            className="min-card-action"
-            onClick={handleCopy}
-            onMouseEnter={(e) => showTooltip(e, '复制名称')}
-            onMouseLeave={hideTooltip}
-          >
-            <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="4" width="8" height="8" rx="1"/>
-              <path d="M4 4V2.5a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H10"/>
-            </svg>
-          </button>
-          <button
             className={`min-card-action${inCompare ? ' active' : ''}`}
             onClick={(e) => { e.stopPropagation(); onToggleCompare() }}
             onMouseEnter={(e) => showTooltip(e, inCompare ? '移出对比' : '加入对比')}
@@ -436,7 +416,7 @@ function FontCard({
     <div 
       className={`font-card-simple${isSelected ? ' selected' : ''}`}
       onContextMenu={onContextMenu}
-      onClick={onSelect}
+      onClick={handleCardClick}
     >
       {/* 保护角标 - 卡片右上角 */}
       {isProtected && <span className="protect-corner" title="已保护"></span>}
@@ -478,6 +458,9 @@ function FontCard({
               ref={weightTriggerRef}
               className={`card-tag weight-trigger${familyMode && weightCount > 1 ? ' clickable' : ''}`}
               tabIndex={familyMode && weightCount > 1 ? 0 : undefined}
+              onClick={(e) => {
+                if (familyMode && weightCount > 1) e.stopPropagation()
+              }}
               onFocus={checkDropDirection}
             >
               {weightName}

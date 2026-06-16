@@ -6,7 +6,6 @@
  */
 
 import React, { useState, useEffect } from 'react'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open as openUrl } from '@tauri-apps/plugin-shell'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -19,6 +18,9 @@ import { getWeightName } from './utils/fontUtils'
 import { WeightDropdown } from './components/common'
 import type { WeightOption } from './components/common'
 import type { PlatformCapabilities } from './types/font'
+import { getCurrentWindowSafe } from './utils/tauriWindow'
+
+const DEFAULT_PREVIEW_TEXT = 'HOT SALE 50% OFF\nNEW ARRIVAL | FREE SHIPPING\nJUALAN HEBAT\nHarga Istimewa | Penghantaran Percuma\nAa Bb Cc 1234567890'
 
 // 折叠图标
 function ChevronIcon({ expanded }: { expanded: boolean }) {
@@ -31,7 +33,7 @@ function ChevronIcon({ expanded }: { expanded: boolean }) {
 
 // 弹出对话框容器
 function PopupContainer({ title, children }: { title: string; children: React.ReactNode }) {
-  const window = getCurrentWindow()
+  const window = getCurrentWindowSafe()
   
   const handleClose = async () => {
     await window.close()
@@ -873,11 +875,11 @@ interface CompareData {
 
 // 对比内容
 function CompareContent() {
-    const tauriWindow = getCurrentWindow()
+    const tauriWindow = getCurrentWindowSafe()
     const windowLabel = tauriWindow.label
   
     const [fonts, setFonts] = useState<CompareFont[]>([])
-    const [previewText, setPreviewText] = useState('字匣 TypeVault')
+    const [previewText, setPreviewText] = useState(DEFAULT_PREVIEW_TEXT)
     const [fontSize, setFontSize] = useState(48)
     const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
     const [textAlign, setTextAlign] = useState<'left' | 'center' | 'right'>('center')
@@ -1038,12 +1040,12 @@ function CompareContent() {
   // 渲染顶部控制栏
   const renderTopBar = () => (
     <div className="compare-top-bar">
-      <input
-        type="text"
+      <textarea
         className="compare-input"
         value={previewText}
         onChange={(e) => handlePreviewChange(e.target.value)}
         placeholder="预览文字"
+        rows={2}
       />
       <input
         type="range"
@@ -1188,7 +1190,7 @@ function CheckIcon() {
 
 // 设置内容
 function SettingsContent() {
-  const tauriWindow = getCurrentWindow()
+  const tauriWindow = getCurrentWindowSafe()
   const windowLabel = tauriWindow.label
   
   const [displayOptions, setDisplayOptions] = useState<CardDisplayOptions>({
@@ -1198,9 +1200,9 @@ function SettingsContent() {
   })
   const [_showTotalSize, setShowTotalSize] = useState(false)
   const [_showCurrentFontSize, setShowCurrentFontSize] = useState(false)
-  const [previewText, setPreviewText] = useState('字匣 TypeVault')
+  const [previewText, setPreviewText] = useState(DEFAULT_PREVIEW_TEXT)
   const [fontSize, setFontSize] = useState(36)
-  const [tempPreviewText, setTempPreviewText] = useState('字匣 TypeVault')
+  const [tempPreviewText, setTempPreviewText] = useState(DEFAULT_PREVIEW_TEXT)
   const [tempFontSize, setTempFontSize] = useState(36)
   const [deleteEnabled, setDeleteEnabled] = useState(false)
   const [minSidebarItems, setMinSidebarItems] = useState<string[]>(['全部', '用户', '收藏', '标签'])
@@ -1256,12 +1258,12 @@ function SettingsContent() {
       {/* 预览设置 */}
       <div className="settings-title">预览设置</div>
       <div className="settings-preview-row">
-        <input 
-          type="text"
+        <textarea
           className="settings-text-input"
           value={tempPreviewText}
           onChange={e => setTempPreviewText(e.currentTarget.value)}
           placeholder="预览文字"
+          rows={3}
         />
         <div className="settings-size-wrapper">
           <input 
@@ -1463,7 +1465,7 @@ interface FontDetailData {
 
 // 字体详情内容
 function FontDetailContent() {
-  const tauriWindow = getCurrentWindow()
+  const tauriWindow = getCurrentWindowSafe()
   const windowLabel = tauriWindow.label
   
   const [fontData, setFontData] = useState<FontDetailData | null>(null)

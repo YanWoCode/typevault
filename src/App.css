@@ -1204,8 +1204,9 @@ body {
   font-weight: 400;
   color: #333;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: pre-wrap;
+  line-height: 1.35;
+  word-break: break-word;
   cursor: pointer;
 }
 
@@ -2541,6 +2542,32 @@ body {
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
+.global-tooltip.top-center {
+  left: 50%;
+  top: 20px;
+  transform: translateX(-50%);
+  animation: copyToast 1s ease both;
+}
+
+@keyframes copyToast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.98);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.98);
+  }
+}
+
 /* ========== 菜单样式增强 ========== */
 .menu-divider {
   height: 1px;
@@ -3797,12 +3824,16 @@ body {
 
 .preview-text-input {
   flex: 1;
-  padding: 0 12px;
+  padding: 6px 12px;
   border: none;
   background: transparent;
   font-size: 14px;
   outline: none;
   min-width: 0;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+  resize: none;
 }
 
 .preview-text-input::placeholder {
@@ -5633,7 +5664,11 @@ body.dark-mode .window-btn:hover {
   font-weight: 300;
   color: #333;
   outline: none;
-  padding: 0 12px;
+  padding: 6px 12px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+  resize: none;
 }
 
 /* 字号区域 - 深色背景块 */
@@ -5921,7 +5956,11 @@ body.dark-mode .window-btn:hover {
   font-size: 12px;
   color: #333;
   outline: none;
-  padding: 0 10px;
+  padding: 6px 10px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+  resize: none;
 }
 
 /* 最小模式 - 字号区域 */

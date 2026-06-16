@@ -4,9 +4,9 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import { listen } from '@tauri-apps/api/event'
 import type { UnlistenFn } from '@tauri-apps/api/event'
+import { getCurrentWindowSafe } from './tauriWindow'
 
 export interface PopupConfig {
   /** 窗口标签（唯一标识） */
@@ -133,7 +133,7 @@ export async function createPopupWindowAt(
   config: PopupConfig,
   position: 'right' | 'center' | 'cursor' = 'right'
 ): Promise<void> {
-  const mainWindow = getCurrentWindow()
+  const mainWindow = getCurrentWindowSafe()
   const mainPosition = await mainWindow.outerPosition()
   const mainSize = await mainWindow.innerSize()
 
